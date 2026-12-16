@@ -3,73 +3,150 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#070c0a">
+  <meta name="theme-color" content="#f7f6fa">
   <meta name="robots" content="noindex,nofollow">
-  <title>VYBE — Something New Is Coming</title>
+  <meta name="description" content="VYBE returns on 24 December 2026 at 8 PM IST.">
+  <title>VYBE — The Relaunch Countdown</title>
   <link rel="icon" href="favicon-512.png" sizes="512x512" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
-    :root { color-scheme:dark; font-family:"Google Sans","Segoe UI Variable","Segoe UI",system-ui,sans-serif; }
-    *,*::before,*::after { box-sizing:border-box; }
-    html,body { width:100%; min-height:100%; margin:0; }
-    body { background:#070c0a; color:#f4fff4; }
-    main { min-height:100svh; display:grid; place-items:center; padding:38px 18px; position:relative; isolation:isolate; overflow:hidden; }
-    main::before { content:"";position:absolute;inset:-30%;z-index:-2;pointer-events:none;background:radial-gradient(ellipse at 51% 40%,rgba(52,151,91,.25),transparent 39%),radial-gradient(ellipse at 15% 82%,rgba(64,113,136,.12),transparent 30%),radial-gradient(ellipse at 86% 85%,rgba(111,155,78,.12),transparent 32%); }
-    main::after { content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.14;background-image:linear-gradient(rgba(206,255,219,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(206,255,219,.16) 1px,transparent 1px);background-size:67px 67px;mask-image:linear-gradient(to bottom,transparent,#000 17%,#000 70%,transparent); }
-    .content { width:min(780px,100%);text-align:center;margin:auto; }
-    .brand {display:inline-flex;align-items:center;justify-content:center;gap:11px;margin-bottom:clamp(45px,8vh,85px);}
-    .brand-icon {width:46px;height:46px;border-radius:14px;object-fit:cover;}
-    .brand-name {font-size:29px;letter-spacing:-.075em;font-weight:900;}
-    .eyebrow {display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(194,255,190,.22);background:rgba(122,220,133,.055);color:#c8ff9d;border-radius:30px;padding:9px 16px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.17em;}
-    .live-dot {height:7px;width:7px;background:#c8ff9d;border-radius:50%;box-shadow:0 0 14px #a4f48d;}
-    h1 {font-size:clamp(47px,9.5vw,103px);line-height:.98;letter-spacing:-.075em;font-weight:850;max-width:770px;margin:26px auto 18px;}
-    h1 span {color:#c8ff9d;}
-    .subtitle {font-size:clamp(15px,2vw,19px);line-height:1.7;color:#acbdae;margin:0 auto 34px;max-width:540px;}
-    .countdown {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.4vw,15px);max-width:650px;margin:0 auto;}
-    .unit {border:1px solid rgba(210,255,209,.17);border-radius:clamp(14px,2vw,24px);padding:clamp(15px,3vw,26px) 4px 17px;background:linear-gradient(150deg,rgba(221,255,220,.095),rgba(153,220,166,.026));}
-    .value {font-size:clamp(29px,6vw,64px);font-weight:850;letter-spacing:-.055em;font-variant-numeric:tabular-nums;line-height:1.2;display:block;}
-    .unit-label {display:block;text-transform:uppercase;font-size:clamp(9px,1.6vw,12px);font-weight:750;letter-spacing:.13em;color:#a2b8a4;margin-top:9px;}
-    .launch-date {margin-top:24px;color:#d0e3d0;font-size:14px;font-weight:650;}
-    .suspense {font-size:12px;letter-spacing:.09em;color:#7f9c87;margin-top:clamp(38px,7vh,65px);font-weight:600;}
-    @media(max-width:440px){.brand{margin-bottom:38px}h1{font-size:clamp(45px,11vw,59px)}.subtitle{margin-bottom:28px}.unit{padding:15px 3px 12px}.unit-label{letter-spacing:.05em}.suspense{margin-top:40px}}
+    :root {
+      font-family:"Google Sans","Google Sans Text","Segoe UI Variable","Segoe UI",Roboto,system-ui,sans-serif;
+      color:#252335; background:#f7f6fa; font-synthesis:none; color-scheme:light;
+      --ink:#252335; --muted:#666277; --primary:#6652ac; --primary-dark:#3a305e;
+      --lavender:#e7e1f6; --container:#f1edf8; --soft:#e5eee6; --mint:#bce9d0;
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{min-height:100%;margin:0}
+    body{min-width:320px;overflow-x:hidden}
+    .stage{min-height:100svh;display:flex;flex-direction:column;padding:clamp(16px,3vw,34px);background:#f7f6fa}
+    .shell{width:min(1140px,100%);margin:0 auto;flex:1;display:flex;flex-direction:column}
+    .header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 4px 22px}
+    .brand{display:inline-flex;align-items:center;gap:11px;letter-spacing:-.06em;color:var(--ink);font-weight:900;font-size:24px}
+    .mark{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:#eee9f6;overflow:hidden}
+    .mark img{width:36px;height:36px;border-radius:10px;object-fit:contain}
+    .header-note{display:inline-flex;align-items:center;gap:9px;color:#4a436c;font-size:12px;letter-spacing:.13em;font-weight:780;text-transform:uppercase}
+    .status-dot{width:8px;height:8px;border-radius:50%;background:#6a57ac;display:inline-block}
+    .main{flex:1;display:grid;grid-template-columns:1fr .84fr;gap:clamp(18px,4vw,56px);align-items:center;padding:clamp(8px,2vh,32px) 0 clamp(18px,3vh,45px)}
+    .intro{align-self:center;min-width:0}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;border-radius:999px;background:#e9e4f5;color:#55458d;padding:10px 16px;font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+    .eyebrow svg{width:15px;height:15px}
+    h1{font-size:clamp(54px,6.25vw,94px);font-weight:850;letter-spacing:-.083em;line-height:.99;margin:26px 0 23px;max-width:680px}
+    h1 span{color:#715cb1}
+    .description{font-size:clamp(16px,1.8vw,20px);line-height:1.62;max-width:420px;color:#696579;margin:0}
+    .announcement{margin-top:clamp(30px,5vh,60px);border-radius:23px;background:#eae5f5;display:inline-flex;align-items:center;gap:13px;padding:12px 18px;color:#50466d;max-width:100%}
+    .announcement-icon{width:32px;height:32px;display:grid;place-items:center;background:#d6c9ed;color:#5d4e94;border-radius:12px;flex:none}
+    .announcement-copy{font-size:12px;font-weight:700;line-height:1.45}
+    .announcement-copy b{display:block;font-size:14px;color:#302947;margin-bottom:1px}
+    .count-area{display:flex;flex-direction:column;gap:18px;align-self:stretch;justify-content:center;min-width:0}
+    .time-card{background:#322c4f;color:#faf8ff;border-radius:clamp(27px,3.5vw,42px);padding:clamp(24px,3vw,43px);position:relative;overflow:hidden;min-height:350px;display:flex;flex-direction:column;justify-content:space-between}
+    .time-card:before{content:"";width:210px;height:210px;border:2px solid rgba(210,199,251,.14);border-radius:50%;position:absolute;top:-118px;right:-45px;box-shadow:0 0 0 34px rgba(210,199,251,.045),0 0 0 78px rgba(210,199,251,.03);pointer-events:none}
+    .timer-top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+    .timer-top strong{font-size:13px;letter-spacing:.13em;font-weight:760;text-transform:uppercase;color:#cdc3ed}
+    .timer-icon{display:grid;place-items:center;width:47px;height:47px;border-radius:17px;background:#4c416c;color:#d6f4d5;flex:none}
+    .timer-icon svg{width:25px;height:25px}
+    .countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:relative;margin:36px -8px 22px}
+    .unit{position:relative;text-align:center;min-width:0}
+    .unit:not(:last-child):after{content:":";position:absolute;right:-5px;top:13px;color:#aa9dcb;font-size:clamp(21px,2.3vw,31px);font-weight:600}
+    .value{display:block;font-size:clamp(35px,4.2vw,63px);line-height:1.15;letter-spacing:-.065em;font-weight:800;font-variant-numeric:tabular-nums}
+    .unit-label{display:block;color:#c5bbde;font-size:clamp(9px,1vw,12px);text-transform:uppercase;letter-spacing:.075em;font-weight:700;margin-top:10px}
+    .timer-date{position:relative;border-top:1px solid rgba(255,255,255,.13);padding-top:21px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .timer-date .date{font-size:15px;font-weight:720;letter-spacing:-.02em}
+    .timer-date .zone{font-size:11px;color:#cdc3ed;font-weight:650}
+    .visual-strip{display:flex;align-items:center;justify-content:space-between;border-radius:25px;background:#dfece3;color:#254634;padding:18px 22px;gap:16px}
+    .strip-copy{font-weight:770;font-size:14px;line-height:1.5;letter-spacing:-.01em}
+    .strip-copy small{font-size:11px;font-weight:590;color:#4d715a;display:block;margin-top:3px}
+    .visualizer{display:flex;align-items:center;gap:4px;height:45px;flex:none}
+    .visualizer i{display:block;width:5px;border-radius:9px;height:var(--h);background:#456e56}
+    .footer{border-top:1px solid #e7e3ee;padding:19px 4px 5px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#777185;font-size:12px}
+    .footer strong{color:#454055;font-weight:750}
+    @media(max-width:780px){
+      .main{grid-template-columns:1fr;gap:28px;padding:22px 0 24px;align-content:center}
+      .intro{text-align:center}.description{margin-inline:auto}.eyebrow{padding:8px 13px}
+      h1{font-size:clamp(51px,10vw,80px);margin:23px 0 19px}
+      .announcement{margin-top:24px;text-align:left}
+      .count-area{max-width:640px;width:100%;margin-inline:auto}
+      .time-card{min-height:275px;padding:25px 21px}
+      .countdown{margin:21px 0 15px}
+      .value{font-size:clamp(38px,8vw,67px)}
+    }
+    @media(max-width:430px){
+      .stage{padding:14px 15px 16px}
+      .header{padding:4px 0 15px}.brand{font-size:21px}.mark{width:38px;height:38px;border-radius:13px}.mark img{width:31px;height:31px}
+      .header-note{font-size:9px;letter-spacing:.075em;gap:6px}
+      .main{gap:23px;padding:14px 0 20px}
+      h1{font-size:clamp(48px,13.2vw,62px);margin:22px 0 14px}
+      .description{font-size:15px;line-height:1.5}
+      .announcement{margin-top:22px;padding:10px 14px;border-radius:18px}
+      .time-card{border-radius:29px;padding:23px 17px;min-height:250px}
+      .timer-top strong{font-size:11px}.timer-icon{width:39px;height:39px;border-radius:13px}
+      .value{font-size:clamp(36px,10vw,50px)}.unit:not(:last-child):after{font-size:21px;top:9px;right:-5px}
+      .unit-label{font-size:9px;letter-spacing:.03em;margin-top:6px}
+      .timer-date{padding-top:15px}.timer-date .date{font-size:13px}
+      .visual-strip{padding:15px 17px;border-radius:19px}.strip-copy{font-size:13px}
+      .footer{font-size:10px;padding-top:15px}.footer span:last-child{text-align:right}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
-  <script>
-    // One authoritative absolute instant, independent of visitor timezone.
-    const launchAt = new Date('2026-12-24T20:00:00+05:30').getTime();
-    if (Date.now() >= launchAt) location.replace('./');
-  </script>
+  <script>if(Date.now()>=Date.parse('2026-12-24T20:00:00+05:30'))location.replace('./');</script>
 </head>
 <body>
-  <main>
-    <div class="content">
-      <div class="brand"><img class="brand-icon" src="favicon-512.png" width="46" height="46" alt=""><span class="brand-name">VYBE</span></div>
-      <div class="eyebrow"><i class="live-dot" aria-hidden="true"></i> The next era of music</div>
-      <h1>Something new<br>is <span>coming.</span></h1>
-      <p class="subtitle">An entirely new VYBE experience is almost here.</p>
-      <div class="countdown" role="timer" aria-label="Time until the VYBE relaunch">
-        <div class="unit"><span id="days" class="value">00</span><span class="unit-label">Days</span></div>
-        <div class="unit"><span id="hours" class="value">00</span><span class="unit-label">Hours</span></div>
-        <div class="unit"><span id="minutes" class="value">00</span><span class="unit-label">Minutes</span></div>
-        <div class="unit"><span id="seconds" class="value">00</span><span class="unit-label">Seconds</span></div>
+  <div class="stage"><div class="shell">
+    <header class="header">
+      <div class="brand"><span class="mark"><img src="favicon-512.png" alt="" width="36" height="36"></span><span>VYBE</span></div>
+      <div class="header-note"><span class="status-dot" aria-hidden="true"></span> A new chapter awaits</div>
+    </header>
+    <main class="main">
+      <div class="intro">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z" fill="currentColor"/></svg>
+          VYBE REIMAGINED
+        </div>
+        <h1>Not just<br>an update.<br><span>A new VYBE.</span></h1>
+        <p class="description">A new way to feel your music is almost here. Some things are better left as a surprise.</p>
+        <div class="announcement">
+          <span class="announcement-icon" aria-hidden="true">✦</span>
+          <span class="announcement-copy"><b>The reveal is approaching</b>Everything changes on 24 December.</span>
+        </div>
       </div>
-      <div class="launch-date">24 December 2026 · 8:00 PM IST</div>
-      <div class="suspense">YOUR MUSIC WILL NEVER FEEL THE SAME.</div>
-    </div>
-  </main>
+      <section class="count-area" aria-label="Time until VYBE relaunch">
+        <div class="time-card">
+          <div class="timer-top">
+            <strong>Relaunch countdown</strong>
+            <span class="timer-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 14V10m4 8V6m4 15V3m4 15V6m4 8v-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            </span>
+          </div>
+          <div class="countdown" role="timer" aria-label="Time remaining">
+            <div class="unit"><span class="value" id="days">--</span><span class="unit-label">Days</span></div>
+            <div class="unit"><span class="value" id="hours">--</span><span class="unit-label">Hours</span></div>
+            <div class="unit"><span class="value" id="minutes">--</span><span class="unit-label">Minutes</span></div>
+            <div class="unit"><span class="value" id="seconds">--</span><span class="unit-label">Seconds</span></div>
+          </div>
+          <div class="timer-date"><span class="date">Thursday, 24 December 2026</span><span class="zone">8:00 PM IST</span></div>
+        </div>
+        <div class="visual-strip">
+          <span class="strip-copy">Your music will never feel the same.<small>The next era starts here.</small></span>
+          <span class="visualizer" aria-hidden="true">
+            <i style="--h:17px"></i><i style="--h:31px"></i><i style="--h:43px"></i><i style="--h:23px"></i><i style="--h:37px"></i><i style="--h:12px"></i><i style="--h:28px"></i><i style="--h:17px"></i>
+          </span>
+        </div>
+      </section>
+    </main>
+    <footer class="footer"><span>© 2026 <strong>VYBE</strong></span><span>Made for the love of music.</span></footer>
+  </div></div>
   <script>
     (() => {
-      const target = new Date('2026-12-24T20:00:00+05:30').getTime();
-      const ids = ['days','hours','minutes','seconds'];
-      const nodes = ids.map(id => document.getElementById(id));
-      function refresh() {
-        const remaining = target - Date.now();
-        if (remaining <= 0) { location.replace('./'); return; }
-        const s = Math.floor(remaining / 1000);
-        const numbers = [Math.floor(s / 86400),Math.floor(s % 86400 / 3600),Math.floor(s % 3600 / 60),s % 60];
-        numbers.forEach((num,i) => { nodes[i].textContent = String(num).padStart(2,'0'); });
-      }
-      refresh();
-      setInterval(refresh,1000);
-      document.addEventListener('visibilitychange',refresh);
+      const time = Date.parse('2026-12-24T20:00:00+05:30');
+      const nodes = ['days','hours','minutes','seconds'].map(id=>document.getElementById(id));
+      const render = () => {
+        const left = time - Date.now();
+        if(left<=0){location.replace('./');return;}
+        const s = Math.floor(left/1000);
+        [Math.floor(s/86400),Math.floor(s%86400/3600),Math.floor(s%3600/60),s%60]
+          .forEach((n,i)=>nodes[i].textContent=String(n).padStart(2,'0'));
+      };
+      render(); setInterval(render,1000);document.addEventListener('visibilitychange',render);
     })();
   </script>
 </body>
