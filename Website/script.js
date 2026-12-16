@@ -296,3 +296,121 @@
     });
   });
 })();
+
+
+/* VYBE relaunch gate. 24 December 2026, 20:00 Asia/Kolkata (UTC+05:30).
+ * Shared across all Website pages; current content is restored automatically at launch.
+ * This is a website countdown, not an APK publisher or a security boundary.
+ */
+(() => {
+  const launchAt = new Date('2026-12-24T20:00:00+05:30').getTime();
+  if (Date.now() >= launchAt) return;
+  const style = document.createElement('style');
+  style.id = 'vybe-relaunch-styles';
+  style.textContent = `
+    html.vybe-counting-down, html.vybe-counting-down body { overflow: hidden !important; }
+    #vybe-relaunch {
+      --launch-green: #c3ff8a;
+      position: fixed; inset: 0; z-index: 2147483647;
+      display: flex; align-items: center; justify-content: center;
+      padding: max(28px, env(safe-area-inset-top)) 22px max(30px, env(safe-area-inset-bottom));
+      color: #f7fff2; background: #060b09; font-family: 'Google Sans', 'Segoe UI', system-ui, sans-serif;
+      overflow: auto; isolation: isolate; text-align: center;
+    }
+    #vybe-relaunch, #vybe-relaunch * { box-sizing: border-box; }
+    #vybe-relaunch::before {
+      content: ''; position: absolute; inset: -20%; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 32%, rgba(92,230,134,.20), transparent 38%),
+                  radial-gradient(ellipse at 12% 82%, rgba(114,156,255,.11), transparent 35%),
+                  radial-gradient(ellipse at 86% 93%, rgba(66,141,99,.12), transparent 38%);
+      z-index: -2;
+    }
+    #vybe-relaunch::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .25; z-index: -1;
+      background-image: linear-gradient(rgba(174,255,194,.08) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(174,255,194,.08) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 75%, transparent);
+    }
+    #vybe-relaunch .launch-body { width: min(850px,100%); margin: auto; position: relative; }
+    #vybe-relaunch .launch-top { display: flex; justify-content: center; align-items: center; gap: 11px; margin-bottom: clamp(32px,6vh,66px); }
+    #vybe-relaunch .launch-logo { display: inline-grid; place-items: center; width: 53px; height: 53px; border: 1px solid rgba(200,255,214,.35); border-radius: 17px; background: rgba(172,255,182,.09); box-shadow: 0 0 40px rgba(150,255,169,.1); }
+    #vybe-relaunch .launch-logo img { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; }
+    #vybe-relaunch .launch-wordmark { font-size: 24px; letter-spacing: -.065em; font-weight: 900; }
+    #vybe-relaunch .launch-pill { display: inline-flex; align-items: center; gap: 9px; padding: 8px 15px; border: 1px solid rgba(191,255,183,.22); border-radius: 999px; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--launch-green); background: rgba(127,226,145,.07); font-weight: 800; }
+    #vybe-relaunch .launch-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--launch-green); box-shadow: 0 0 14px var(--launch-green); }
+    #vybe-relaunch h1 { font-size: clamp(46px, 8vw, 106px); letter-spacing: -.075em; line-height: .97; font-weight: 850; margin: 24px auto 16px; max-width: 810px; }
+    #vybe-relaunch h1 em { font-style: normal; color: var(--launch-green); }
+    #vybe-relaunch .launch-lead { color: #b0beb2; font-size: clamp(15px, 2vw, 19px); max-width: 530px; margin: 0 auto 35px; line-height: 1.65; }
+    #vybe-relaunch .launch-clock { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: clamp(7px,1.4vw,15px); margin: 0 auto 24px; max-width: 660px; }
+    #vybe-relaunch .launch-segment { background: linear-gradient(150deg,rgba(232,255,232,.085),rgba(168,231,181,.035)); border: 1px solid rgba(195,255,196,.17); border-radius: clamp(14px,2vw,24px); padding: clamp(14px,3vw,26px) 6px 17px; }
+    #vybe-relaunch .launch-number { display: block; font-size: clamp(28px, 6vw, 65px); font-weight: 800; letter-spacing: -.06em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    #vybe-relaunch .launch-label { display: block; margin-top: 8px; font-size: clamp(9px,1.6vw,12px); text-transform: uppercase; letter-spacing: .14em; color: #a5bba8; font-weight: 750; }
+    #vybe-relaunch .launch-date { font-size: 14px; font-weight: 650; letter-spacing: .02em; color: #e2f4df; }
+    #vybe-relaunch .launch-date small { display: block; margin-top: 7px; font-size: 12px; font-weight: 400; color: #8eaa97; }
+    #vybe-relaunch .launch-bottom { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: clamp(36px,7vh,74px); color: #91a897; font-size: 12px; }
+    #vybe-relaunch .launch-bottom a { color: #bfe8bd; text-decoration: none; border-bottom: 1px solid rgba(191,232,189,.35); padding-bottom: 2px; }
+    #vybe-relaunch .launch-bottom a:hover, #vybe-relaunch .launch-bottom a:focus-visible { color: white; }
+    @media (max-width: 430px) {
+      #vybe-relaunch { padding-inline: 16px; }
+      #vybe-relaunch .launch-top { margin-bottom: 28px; }
+      #vybe-relaunch h1 { font-size: clamp(43px, 12vw, 62px); }
+      #vybe-relaunch .launch-segment { padding: 15px 4px 12px; }
+      #vybe-relaunch .launch-lead { margin-bottom: 27px; }
+      #vybe-relaunch .launch-label { letter-spacing: .08em; }
+      #vybe-relaunch .launch-bottom { margin-top: 33px; }
+    }
+    @media (prefers-reduced-motion: reduce) { #vybe-relaunch * { animation: none !important; transition: none !important; } }
+  `;
+  const gate = document.createElement('section');
+  gate.id = 'vybe-relaunch';
+  gate.setAttribute('role','region');
+  gate.setAttribute('aria-label','VYBE relaunch countdown');
+  gate.innerHTML = `
+    <div class="launch-body">
+      <div class="launch-top">
+        <span class="launch-logo"><img src="favicon-512.png" alt="" width="40" height="40"></span>
+        <span class="launch-wordmark">VYBE</span>
+      </div>
+      <div class="launch-pill"><span class="launch-dot"></span> The next era of music</div>
+      <h1>Something new<br>is <em>coming.</em></h1>
+      <p class="launch-lead">A fresh VYBE experience is on its way. The countdown to our relaunch has begun.</p>
+      <div class="launch-clock" role="timer" aria-label="Time remaining until launch">
+        <div class="launch-segment"><span class="launch-number" id="vybe-days">00</span><span class="launch-label">Days</span></div>
+        <div class="launch-segment"><span class="launch-number" id="vybe-hours">00</span><span class="launch-label">Hours</span></div>
+        <div class="launch-segment"><span class="launch-number" id="vybe-minutes">00</span><span class="launch-label">Minutes</span></div>
+        <div class="launch-segment"><span class="launch-number" id="vybe-seconds">00</span><span class="launch-label">Seconds</span></div>
+      </div>
+      <div class="launch-date">24 December 2026 · 8:00 PM IST<small>The VYBE website reopens automatically at launch time.</small></div>
+      <div class="launch-bottom">
+        <span>Made for people who live for music.</span>
+        <a href="https://github.com/anshdeepofficial1/VYBE" target="_blank" rel="noopener noreferrer">Follow development</a>
+        <a href="privacy.html?legal=1">Privacy</a>
+      </div>
+    </div>
+  `;
+  style.textContent += '#vybe-relaunch .launch-clock{user-select:none}';
+  document.head.appendChild(style);
+  document.documentElement.classList.add('vybe-counting-down');
+  document.body.appendChild(gate);
+  const values = ['days', 'hours', 'minutes', 'seconds'].map(k => document.getElementById('vybe-' + k));
+  const pad = n => String(n).padStart(2, '0');
+  const release = () => {
+    window.clearInterval(interval);
+    document.documentElement.classList.remove('vybe-counting-down');
+    gate.remove(); style.remove();
+    document.title = document.title.replace(/^VYBE Relaunch Countdown \| /, '');
+  };
+  const tick = () => {
+    const remaining = launchAt - Date.now();
+    if (remaining <= 0) { release(); return; }
+    const seconds = Math.floor(remaining / 1000);
+    [Math.floor(seconds / 86400), Math.floor(seconds % 86400 / 3600),
+      Math.floor(seconds % 3600 / 60), seconds % 60]
+      .forEach((value, i) => { if (values[i]) values[i].textContent = pad(value); });
+  };
+  document.title = 'VYBE Relaunch Countdown | ' + document.title;
+  const interval = window.setInterval(tick, 1000);
+  document.addEventListener('visibilitychange', tick);
+  tick();
+})();
