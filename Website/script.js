@@ -304,6 +304,9 @@
  */
 (() => {
   const launchAt = new Date('2026-12-24T20:00:00+05:30').getTime();
+  // Keep the required legal documents accessible from the countdown footer.
+  const legalPage = /\/(privacy|terms)\.html$/.test(location.pathname);
+  if (legalPage && new URLSearchParams(location.search).get('legal') === '1') return;
   if (Date.now() >= launchAt) return;
   const style = document.createElement('style');
   style.id = 'vybe-relaunch-styles';
