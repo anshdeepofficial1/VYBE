@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070c0a">
+  <meta name="robots" content="noindex,nofollow">
+  <title>VYBE — Something New Is Coming</title>
+  <link rel="icon" href="favicon-512.png" sizes="512x512" type="image/png">
+  <style>
+    :root { color-scheme:dark; font-family:"Google Sans","Segoe UI Variable","Segoe UI",system-ui,sans-serif; }
+    *,*::before,*::after { box-sizing:border-box; }
+    html,body { width:100%; min-height:100%; margin:0; }
+    body { background:#070c0a; color:#f4fff4; }
+    main { min-height:100svh; display:grid; place-items:center; padding:38px 18px; position:relative; isolation:isolate; overflow:hidden; }
+    main::before { content:"";position:absolute;inset:-30%;z-index:-2;pointer-events:none;background:radial-gradient(ellipse at 51% 40%,rgba(52,151,91,.25),transparent 39%),radial-gradient(ellipse at 15% 82%,rgba(64,113,136,.12),transparent 30%),radial-gradient(ellipse at 86% 85%,rgba(111,155,78,.12),transparent 32%); }
+    main::after { content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.14;background-image:linear-gradient(rgba(206,255,219,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(206,255,219,.16) 1px,transparent 1px);background-size:67px 67px;mask-image:linear-gradient(to bottom,transparent,#000 17%,#000 70%,transparent); }
+    .content { width:min(780px,100%);text-align:center;margin:auto; }
+    .brand {display:inline-flex;align-items:center;justify-content:center;gap:11px;margin-bottom:clamp(45px,8vh,85px);}
+    .brand-icon {width:46px;height:46px;border-radius:14px;object-fit:cover;}
+    .brand-name {font-size:29px;letter-spacing:-.075em;font-weight:900;}
+    .eyebrow {display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(194,255,190,.22);background:rgba(122,220,133,.055);color:#c8ff9d;border-radius:30px;padding:9px 16px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.17em;}
+    .live-dot {height:7px;width:7px;background:#c8ff9d;border-radius:50%;box-shadow:0 0 14px #a4f48d;}
+    h1 {font-size:clamp(47px,9.5vw,103px);line-height:.98;letter-spacing:-.075em;font-weight:850;max-width:770px;margin:26px auto 18px;}
+    h1 span {color:#c8ff9d;}
+    .subtitle {font-size:clamp(15px,2vw,19px);line-height:1.7;color:#acbdae;margin:0 auto 34px;max-width:540px;}
+    .countdown {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.4vw,15px);max-width:650px;margin:0 auto;}
+    .unit {border:1px solid rgba(210,255,209,.17);border-radius:clamp(14px,2vw,24px);padding:clamp(15px,3vw,26px) 4px 17px;background:linear-gradient(150deg,rgba(221,255,220,.095),rgba(153,220,166,.026));}
+    .value {font-size:clamp(29px,6vw,64px);font-weight:850;letter-spacing:-.055em;font-variant-numeric:tabular-nums;line-height:1.2;display:block;}
+    .unit-label {display:block;text-transform:uppercase;font-size:clamp(9px,1.6vw,12px);font-weight:750;letter-spacing:.13em;color:#a2b8a4;margin-top:9px;}
+    .launch-date {margin-top:24px;color:#d0e3d0;font-size:14px;font-weight:650;}
+    .suspense {font-size:12px;letter-spacing:.09em;color:#7f9c87;margin-top:clamp(38px,7vh,65px);font-weight:600;}
+    @media(max-width:440px){.brand{margin-bottom:38px}h1{font-size:clamp(45px,11vw,59px)}.subtitle{margin-bottom:28px}.unit{padding:15px 3px 12px}.unit-label{letter-spacing:.05em}.suspense{margin-top:40px}}
+  </style>
+  <script>
+    // One authoritative absolute instant, independent of visitor timezone.
+    const launchAt = new Date('2026-12-24T20:00:00+05:30').getTime();
+    if (Date.now() >= launchAt) location.replace('./');
+  </script>
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="brand"><img class="brand-icon" src="favicon-512.png" width="46" height="46" alt=""><span class="brand-name">VYBE</span></div>
+      <div class="eyebrow"><i class="live-dot" aria-hidden="true"></i> The next era of music</div>
+      <h1>Something new<br>is <span>coming.</span></h1>
+      <p class="subtitle">An entirely new VYBE experience is almost here.</p>
+      <div class="countdown" role="timer" aria-label="Time until the VYBE relaunch">
+        <div class="unit"><span id="days" class="value">00</span><span class="unit-label">Days</span></div>
+        <div class="unit"><span id="hours" class="value">00</span><span class="unit-label">Hours</span></div>
+        <div class="unit"><span id="minutes" class="value">00</span><span class="unit-label">Minutes</span></div>
+        <div class="unit"><span id="seconds" class="value">00</span><span class="unit-label">Seconds</span></div>
+      </div>
+      <div class="launch-date">24 December 2026 · 8:00 PM IST</div>
+      <div class="suspense">YOUR MUSIC WILL NEVER FEEL THE SAME.</div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const target = new Date('2026-12-24T20:00:00+05:30').getTime();
+      const ids = ['days','hours','minutes','seconds'];
+      const nodes = ids.map(id => document.getElementById(id));
+      function refresh() {
+        const remaining = target - Date.now();
+        if (remaining <= 0) { location.replace('./'); return; }
+        const s = Math.floor(remaining / 1000);
+        const numbers = [Math.floor(s / 86400),Math.floor(s % 86400 / 3600),Math.floor(s % 3600 / 60),s % 60];
+        numbers.forEach((num,i) => { nodes[i].textContent = String(num).padStart(2,'0'); });
+      }
+      refresh();
+      setInterval(refresh,1000);
+      document.addEventListener('visibilitychange',refresh);
+    })();
+  </script>
+</body>
+</html>
