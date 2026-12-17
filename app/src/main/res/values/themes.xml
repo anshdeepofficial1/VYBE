@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+
+
+
+    <!-- Splash screen starting theme (SplashScreen compat library — Android 12+) -->
+
+    <style name="Theme.App.Starting" parent="Theme.SplashScreen">
+
+        <!-- launcher_bg adapts to the app theme (white in light, dark in night) -->
+
+        <item name="windowSplashScreenBackground">@color/launcher_bg</item>
+
+        <item name="windowSplashScreenAnimatedIcon">@drawable/vybe_splash_icon</item>
+
+        <item name="windowSplashScreenAnimationDuration">10</item>
+
+        <item name="postSplashScreenTheme">@style/Theme.VYBE</item>
+
+    </style>
+
+
+
+    <!-- Base app theme -->
+
+    <style name="Theme.VYBE" parent="Theme.AppCompat.NoActionBar">
+
+        <!-- Window background adapts to the app theme to avoid a wrong-color flash on startup -->
+
+        <item name="android:windowBackground">@color/launcher_bg</item>
+
+        <item name="android:windowActivityTransitions">true</item>
+
+        <item name="android:colorBackground">@color/launcher_bg</item>
+
+        <item name="android:colorPrimary">@android:color/white</item>
+
+        <item name="colorPrimary">@android:color/white</item>
+
+    </style>
+
+
+
+    <!-- Translucent floating theme for Quick Settings Song Search Dialog -->
+
+    <style name="Theme.VYBE.SongSearchDialog" parent="Theme.AppCompat.NoActionBar">
+
+        <item name="android:windowBackground">@android:color/transparent</item>
+
+        <item name="android:colorBackground">@android:color/transparent</item>
+
+        <item name="android:windowIsTranslucent">true</item>
+
+        <item name="android:windowContentOverlay">@null</item>
+
+        <item name="android:windowNoTitle">true</item>
+
+        <item name="android:backgroundDimEnabled">false</item>
+
+        <item name="android:backgroundDimAmount">0.0</item>
+
+        <item name="android:windowIsFloating">true</item>
+
+        <item name="android:statusBarColor">@android:color/transparent</item>
+
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+
+    </style>
+
+</resources>
+

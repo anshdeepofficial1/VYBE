@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020906" />
+  <title>Open Song in VYBE</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-doom">
+  <canvas id="landscapeCanvas"></canvas>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <button type="button" class="audio-btn" id="audioToggleBtn" onclick="toggleAmbientAudio()"><span class="audio-circle"><span class="audio-bars"><i></i><i></i><i></i></span></span><span id="audioBtnLabel">Enable audio</span></button>
+    <a href="index.html" class="center-brand" aria-label="VYBE Home"><canvas id="headerLogoCanvas" width="156" height="78"></canvas></a>
+    <div class="header-right">
+      <button type="button" class="quick-world-toggle" onclick="toggleDoomGotham()"><span class="quick-world-dot"></span><span class="label" id="quickWorldLabel">Switch: Gotham</span></button>
+      <button type="button" class="menu-toggle" onclick="openDrawer()" aria-label="Open menu"><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main class="subpage-main" style="min-height:85vh;display:flex;align-items:center;">
+    <section class="glass-card" style="max-width:580px;">
+      <span class="sub-eyebrow">Shared With VYBE</span>
+      <h1 class="sub-title" style="font-size:clamp(28px,4vw,44px);">Open this song in VYBE.</h1>
+      <p class="sub-lead" style="font-size:16px;">Install the latest VYBE Android release, then reopen the shared link to jump directly into playback.</p>
+      <div class="endcard-cta-row">
+        <a class="btn-primary-vybe" data-download href="https://github.com/anshdeepofficial1/VYBE/releases/latest" target="_blank" rel="noopener">Download VYBE APK</a>
+        <a class="btn-secondary-vybe" href="index.html">Visit VYBE Tune</a>
+      </div>
+    </section>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>

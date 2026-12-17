@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VYBE mark used by the Glance widget and other compact surfaces. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="44dp"
+        android:height="22dp"
+        android:gravity="center">
+        <bitmap
+            android:src="@drawable/vybe_wordmark"
+            android:gravity="fill"
+            android:filter="true"
+            android:antialias="true"
+            android:dither="true" />
+    </item>
+</layer-list>

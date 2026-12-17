@@ -1,0 +1,925 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+
+    xmlns:tools="http://schemas.android.com/tools">
+
+
+
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Optional permission for auto-update installation from GitHub -->
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" android:required="false" />
+
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Floating overlay permission to recognize songs over Instagram/YouTube without pausing videos -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    
+
+    <!-- Bluetooth permissions -->
+
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" 
+
+                     android:usesPermissionFlags="neverForLocation"
+
+                     tools:targetApi="s" />
+
+
+
+    <queries>
+
+        <intent>
+
+            <action android:name="android.media.browse.MediaBrowserService" />
+
+        </intent>
+
+        <intent>
+
+            <action android:name="androidx.media3.session.MediaSessionService" />
+
+        </intent>
+
+    </queries>
+
+
+
+    <application
+
+        android:name=".RhythmApplication"
+
+        android:allowBackup="false"
+
+        android:usesCleartextTraffic="true"
+
+        android:networkSecurityConfig="@xml/network_security_config"
+
+        android:icon="@mipmap/ic_launcher"
+
+        android:label="@string/app_name"
+
+        android:roundIcon="@mipmap/ic_launcher_round"
+
+        android:supportsRtl="true"
+
+        android:localeConfig="@xml/locale_config"
+
+        android:theme="@style/Theme.VYBE"
+
+        android:largeHeap="true"
+
+        android:enableOnBackInvokedCallback="true"
+
+        tools:targetApi="36">
+
+        
+
+        <!--
+
+            Required for Macrobenchmark / Perfetto to measure frameDurationCpuMs.
+
+            The benchmark runner operates as the ADB shell user; profileable=true
+
+            allows it to attach Perfetto to this process.
+
+        -->
+
+        <profileable
+
+            android:shell="true"
+
+            tools:targetApi="29" />
+
+
+
+        <!-- Media3 notification icon -->
+
+        <meta-data
+
+            android:name="androidx.media3.ui.PlayerNotificationManager.smallIcon"
+
+            android:resource="@drawable/ic_notification" />
+
+        
+
+        <meta-data
+
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+
+            android:resource="@drawable/ic_notification" />
+
+        
+
+        <!-- FileProvider for APK installation -->
+
+        <provider
+
+            android:name="androidx.core.content.FileProvider"
+
+            android:authorities="${applicationId}.provider"
+
+            android:exported="false"
+
+            android:grantUriPermissions="true">
+
+            <meta-data
+
+                android:name="android.support.FILE_PROVIDER_PATHS"
+
+                android:resource="@xml/file_paths" />
+
+        </provider>
+
+        
+
+        <!-- Add MediaTransferReceiver for Output Switcher functionality.
+
+             Must stay exported without a permission: the system and other
+
+             media apps send media-transfer broadcasts to it by design. -->
+
+        <receiver
+
+            android:name="androidx.mediarouter.media.MediaTransferReceiver"
+
+            android:exported="true"
+
+            tools:ignore="ExportedReceiver">
+
+        </receiver>
+
+        
+
+
+
+
+
+        <!-- Rhythm Music Widget (Modern Glance with Material 3) -->
+
+        <receiver
+
+            android:name=".infrastructure.widget.glance.RhythmWidgetReceiver"
+
+            android:exported="true"
+
+            android:label="@string/widget_name_glance"
+
+            android:enabled="true">
+
+            <intent-filter>
+
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="android.appwidget.provider"
+
+                android:resource="@xml/widget_info_glance" />
+
+        </receiver>
+
+
+
+        <!-- Lyric Widget Provider (Glance-based) -->
+
+        <receiver
+
+            android:name=".infrastructure.widget.glance.RhythmLyricsWidgetReceiver"
+
+            android:exported="true"
+
+            android:label="VYBE Lyrics"
+
+            android:enabled="true">
+
+            <intent-filter>
+
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="android.appwidget.provider"
+
+                android:resource="@xml/lyric_widget" />
+
+        </receiver>
+
+
+
+        <!-- VYBE Cookie Widget -->
+
+        <receiver
+
+            android:name=".infrastructure.widget.glance.RhythmCookieWidgetReceiver"
+
+            android:exported="true"
+
+            android:label="VYBE Cookie"
+
+            android:enabled="true">
+
+            <intent-filter>
+
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="android.appwidget.provider"
+
+                android:resource="@xml/rhythm_cookie_widget_info" />
+
+        </receiver>
+
+
+
+        <!-- VYBE Stats Widget -->
+
+        <receiver
+
+            android:name=".infrastructure.widget.glance.RhythmStatsWidgetReceiver"
+
+            android:exported="true"
+
+            android:label="VYBE Stats"
+
+            android:enabled="true">
+
+            <intent-filter>
+
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="android.appwidget.provider"
+
+                android:resource="@xml/rhythm_stats_widget_info" />
+
+        </receiver>
+
+        
+
+        <!-- MediaPlaybackService is exported so Android Auto, the system
+
+             media controller and other apps can connect to the media session
+
+             and MediaBrowserService. A permission would block those clients. -->
+
+        <service
+
+            android:name=".infrastructure.service.MediaPlaybackService"
+
+            android:exported="true"
+
+            android:foregroundServiceType="mediaPlayback"
+
+            tools:ignore="ExportedService">
+
+            <intent-filter>
+
+                <action android:name="androidx.media3.session.MediaSessionService" />
+
+                <action android:name="android.media.browse.MediaBrowserService" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="androidx.media3.ui.PlayerNotificationManager.smallIcon"
+
+                android:resource="@drawable/ic_notification" />
+
+            <meta-data
+
+                android:name="androidx.media3.session.MediaNotification.smallIcon"
+
+                android:resource="@drawable/ic_notification" />
+
+            <meta-data
+
+                android:name="androidx.media3.ui.NotificationUtil.smallIcon"
+
+                android:resource="@drawable/ic_notification" />
+
+            <meta-data
+
+                android:name="androidx.media3.session.DefaultMediaNotificationProvider.smallIcon"
+
+                android:resource="@drawable/ic_notification" />
+
+            <meta-data
+
+                android:name="androidx.media3.ui.notification.small_icon"
+
+                android:resource="@drawable/ic_notification" />
+
+            <meta-data
+
+                android:name="androidx.media3.session.notification.small_icon"
+
+                android:resource="@drawable/ic_notification" />
+
+        </service>
+
+        
+
+        <activity
+
+            android:name=".activities.CrashActivity"
+
+            android:exported="false"
+
+            android:theme="@style/Theme.VYBE"
+
+            android:process=":crash_process" />
+
+
+
+        <activity
+
+            android:name=".activities.RhythmGuardTimeoutActivity"
+
+            android:exported="false"
+
+            android:theme="@style/Theme.VYBE"
+
+            android:launchMode="singleTop" />
+
+
+
+        <activity
+
+            android:name=".activities.MainActivity"
+
+            android:exported="true"
+
+            android:theme="@style/Theme.App.Starting"
+
+            android:launchMode="singleTask"
+
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|density">
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.MUSIC_PLAYER" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.APP_MUSIC" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+
+            </intent-filter>
+
+            
+
+            <!-- Universal Web & Custom Scheme Deep Links for Song Sharing -->
+
+            <intent-filter android:autoVerify="true">
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" android:host="vybetune.vercel.app" android:pathPrefix="/song" />
+
+                <data android:scheme="https" android:host="vybetune.vercel.app" android:pathPrefix="/track" />
+
+                <data android:scheme="https" android:host="vybetune.vercel.app" android:pathPrefix="/playlist" />
+
+                <data android:scheme="https" android:host="vybe.app" android:pathPrefix="/song" />
+
+                <data android:scheme="https" android:host="vybe.app" android:pathPrefix="/track" />
+
+                <data android:scheme="https" android:host="vybe.app" android:pathPrefix="/playlist" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+
+                <data android:scheme="https" />
+
+                <data android:host="music.youtube.com" />
+
+                <data android:host="youtube.com" />
+
+                <data android:host="www.youtube.com" />
+
+                <data android:host="m.youtube.com" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+
+                <data android:scheme="https" />
+
+                <data android:host="open.spotify.com" />
+
+                <data android:host="spotify.link" />
+
+                <data android:host="spoti.fi" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+
+                <data android:scheme="https" />
+
+                <data android:host="youtu.be" />
+
+            </intent-filter>
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="vybe" android:host="song" />
+
+                <data android:scheme="vybe" android:host="track" />
+
+                <data android:scheme="vybe" android:host="playlist" />
+
+            </intent-filter>
+
+
+
+            <!-- Handle playlists -->
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+
+                <data android:scheme="file" />
+
+                <data android:mimeType="audio/x-mpegurl" />
+
+                <data android:mimeType="audio/mpegurl" />
+
+                <data android:mimeType="application/x-mpegurl" />
+
+                <data android:mimeType="application/vnd.apple.mpegurl" />
+
+                <data android:mimeType="application/vnd.apple.mpegurl.audio" />
+
+            </intent-filter>
+
+        </activity>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherDefault"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherDoom"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_doom"
+            android:roundIcon="@mipmap/ic_launcher_doom_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherGotham"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_gotham"
+            android:roundIcon="@mipmap/ic_launcher_gotham_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherSpiderverse"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_spiderverse"
+            android:roundIcon="@mipmap/ic_launcher_spiderverse_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherDune"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_dune"
+            android:roundIcon="@mipmap/ic_launcher_dune_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherPandora"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_pandora"
+            android:roundIcon="@mipmap/ic_launcher_pandora_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherGalactic"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_galactic"
+            android:roundIcon="@mipmap/ic_launcher_galactic_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="chromahub.rhythm.app.LauncherWinter"
+            android:targetActivity="chromahub.rhythm.app.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_winter"
+            android:roundIcon="@mipmap/ic_launcher_winter_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        
+
+        <!-- External playback activity for quick audio file playback -->
+
+        <activity
+
+            android:name=".activities.ExternalPlaybackActivity"
+
+            android:exported="true"
+
+            android:label="@string/app_name"
+
+            android:icon="@mipmap/ic_launcher"
+
+            android:roundIcon="@mipmap/ic_launcher_round"
+
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar"
+
+            android:launchMode="singleTask"
+
+            android:excludeFromRecents="false"
+
+            android:configChanges="orientation|screenSize|keyboardHidden">
+
+            
+
+            <!-- Handle VIEW intents for audio files -->
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+
+                <data android:scheme="file" />
+
+                <data android:scheme="http" />
+
+                <data android:scheme="https" />
+
+                <data android:mimeType="audio/*" />
+
+                <data android:mimeType="application/ogg" />
+
+                <data android:mimeType="application/x-ogg" />
+
+                <data android:mimeType="application/flac" />
+
+                <data android:mimeType="application/x-flac" />
+
+            </intent-filter>
+
+            
+
+            <!-- Handle specific audio file types -->
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="content" />
+
+                <data android:scheme="file" />
+
+                <data android:mimeType="audio/mpeg" />
+
+                <data android:mimeType="audio/mp3" />
+
+                <data android:mimeType="audio/x-mp3" />
+
+                <data android:mimeType="audio/mp4" />
+
+                <data android:mimeType="video/mp4" />
+
+                <data android:mimeType="audio/m4a" />
+
+                <data android:mimeType="audio/aac" />
+
+                <data android:mimeType="audio/x-aac" />
+
+                <data android:mimeType="audio/ogg" />
+
+                <data android:mimeType="audio/flac" />
+
+                <data android:mimeType="audio/wav" />
+
+                <data android:mimeType="audio/eac3" />
+
+                <data android:mimeType="audio/mhm1" />
+
+                <data android:mimeType="video/x-matroska" />
+
+                <data android:mimeType="video/mkv" />
+
+                <data android:mimeType="audio/x-matroska" />
+
+                <data android:mimeType="audio/mka" />
+
+                <data android:mimeType="audio/x-mka" />
+
+                <data android:mimeType="application/x-matroska" />
+
+            </intent-filter>
+
+        </activity>
+
+
+
+        <!-- Support per-app language switcher persistence on pre-Android 13 devices -->
+
+        <service
+
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+
+            android:enabled="false"
+
+            android:exported="false">
+
+            <intent-filter>
+
+                <action android:name="androidx.appcompat.app.AppLocalesMetadataHolderService" />
+
+            </intent-filter>
+
+            <meta-data
+
+                android:name="autoStoreLocales"
+
+                android:value="true" />
+
+        </service>
+
+
+
+
+
+        <!-- Floating Song Search Overlay Dialog (Quick Settings & Reel/Video Music Finder) -->
+
+        <activity
+
+            android:name=".features.streaming.presentation.screens.SongRecognitionDialogActivity"
+
+            android:exported="true"
+
+            android:taskAffinity=""
+
+            android:theme="@style/Theme.VYBE.SongSearchDialog"
+
+            android:excludeFromRecents="true"
+
+            android:noHistory="true"
+
+            android:launchMode="singleInstance"
+
+            android:windowSoftInputMode="adjustNothing" />
+
+        <activity
+            android:name=".features.streaming.infrastructure.service.RecognitionLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+
+
+        <!-- Floating Song Recognition Overlay Service (plays over Instagram/YouTube without pausing) -->
+        <service
+            android:name=".features.streaming.infrastructure.service.SongRecognitionOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaProjection" />
+
+        <!-- Quick Settings Song Recognition Tile Service -->
+
+        <service
+
+            android:name=".features.streaming.infrastructure.service.SongRecognitionTileService"
+
+            android:label="@string/quick_settings_find_song_title"
+
+            android:icon="@drawable/ic_find_song"
+
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+
+            android:exported="true">
+
+            <intent-filter>
+
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+
+            </intent-filter>
+
+        </service>
+
+
+
+        <!-- On-demand album and song artwork provider -->
+
+        <provider
+
+            android:name=".infrastructure.provider.RhythmAlbumArtProvider"
+
+            android:authorities="${applicationId}.albumart"
+
+            android:exported="true"
+
+            android:grantUriPermissions="true" />
+
+        <!-- Modern PackageInstaller session result & post-update completion receivers -->
+
+        <receiver
+
+            android:name=".util.VybeInstallResultReceiver"
+
+            android:exported="false" />
+
+        <receiver
+
+            android:name=".util.VybePackageReplacedReceiver"
+
+            android:exported="true">
+
+            <intent-filter>
+
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+
+            </intent-filter>
+
+        </receiver>
+
+    </application>
+
+
+
+</manifest>

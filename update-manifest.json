@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "packageName": "com.vybe.musicplayer",
+  "versionName": "2.0.0",
+  "versionCode": 20000,
+  "tag": "v2.0.0",
+  "title": "VYBE 2.0.0 — Complete Redesign",
+  "notes": "Upgrading from old VYBE (0.14.x)?\n1. Uninstall your old VYBE app first (old local history & offline data will not carry over).\n2. Download VYBE-2.0.0-githubRelease.apk from github.com/anshdeepofficial1/VYBE/releases/latest.\n3. Tap the APK in your Downloads folder to install fresh!\n\nWHAT'S NEW IN 2.0.0\n• Redesigned Material 3 Expressive UI, smoother launch & crash-free VYBE Themes.\n• Tightened lyrics sync with SimpMusic & KuGou providers + Bluetooth A2DP calibration + toggleable KuGou-style inline lyric strip.\n• Seamless in-app PackageInstaller updates for all future 2.0+ releases.",
+  "assets": [
+    {
+      "abi": "universal",
+      "name": "VYBE-2.0.0-githubRelease.apk",
+      "size": 34833274,
+      "sizeBytes": 34833274,
+      "sha256": "57e28f83ba80144bcca6190f6c5df44715dfb9b0ef13cbe9fff227f00f2ff214",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.0/VYBE-2.0.0-githubRelease.apk"
+    }
+  ]
+}

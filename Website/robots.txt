@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vybetune.vercel.app/sitemap.xml
