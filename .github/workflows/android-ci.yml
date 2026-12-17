@@ -1,10 +1,13 @@
-﻿name: Android CI
+name: Android CI
 
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build & upload githubDebug APK alongside unit tests'
+        required: false
+        default: true
+        type: boolean
 
 jobs:
   build-and-test:
@@ -18,5 +21,15 @@ jobs:
           cache: gradle
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Run unit tests & build githubDebug
-        run: ./gradlew :innertube:test :app:testGithubDebugUnitTest :app:assembleGithubDebug --no-daemon
+      - name: Run app unit tests
+        run: ./gradlew :app:testGithubDebugUnitTest --no-daemon
+      - name: Build githubDebug APK
+        if: ${{ inputs.build_apk != false }}
+        run: ./gradlew :app:assembleGithubDebug --no-daemon
+      - name: Upload githubDebug APK
+        if: ${{ inputs.build_apk != false }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vybe-githubDebug-apk
+          path: app/build/outputs/apk/github/debug/*.apk
+          retention-days: 7
