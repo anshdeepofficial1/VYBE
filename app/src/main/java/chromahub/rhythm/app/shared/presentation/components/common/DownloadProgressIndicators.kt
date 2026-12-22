@@ -71,6 +71,20 @@ fun computeAggregateDownloadProgress(progressMap: Map<String, Float>): Float? {
 }
 
 /**
+ * Formats a downloaded audio file size into a compact human-readable label (e.g. `6.4 MB`).
+ * Returns an empty string when [bytes] is non-positive / unavailable.
+ */
+fun formatDownloadFileSize(bytes: Long): String {
+    if (bytes <= 0L) return ""
+    return when {
+        bytes >= 1_073_741_824L -> String.format(java.util.Locale.US, "%.2f GB", bytes / 1_073_741_824.0)
+        bytes >= 1_048_576L -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
+        bytes >= 1024L -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1024.0)
+        else -> "$bytes B"
+    }
+}
+
+/**
  * Shows the download icon itself inside a circular progress ring while downloading,
  * `download_done` once completed, and standard `download` when idle.
  */

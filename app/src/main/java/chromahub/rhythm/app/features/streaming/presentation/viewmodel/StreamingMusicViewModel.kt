@@ -387,6 +387,10 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
     )
     val downloadedSongs: StateFlow<List<StreamingSong>> = _downloadedSongs.asStateFlow()
 
+    /** Cached offline file sizes (in bytes) keyed by `StreamingSong.id`, resolved on Dispatchers.IO. */
+    private val _downloadedSongSizesById = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val downloadedSongSizesById: StateFlow<Map<String, Long>> = _downloadedSongSizesById.asStateFlow()
+
     /** Songs already fetched once, so a second play can start without touching the network. */
     val cachedSongs: Flow<List<StreamingSong>> = repository.getCachedSongs()
 
@@ -481,7 +485,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
                 }
             }
         }
-        // Keep an updated view of downloaded songs (derive albums/artists off Main thread)
+        // Keep an updated view of downloaded songs (derive albums/artists & file sizes off Main thread)
         viewModelScope.launch {
             repository.getDownloadedSongs().collect { items ->
                 val downloaded = items.filterIsInstance<StreamingSong>()
@@ -492,6 +496,8 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
                 }
                 _downloadedAlbums.value = derivedAlbums
                 _downloadedArtists.value = derivedArtists
+                val resolvedSizes = computeDownloadedFileSizes(downloaded)
+                _downloadedSongSizesById.value = resolvedSizes
                 if (!_isAuthenticated.value || appSettings.offlineMode.value || !NetworkUtils.isNetworkAvailable(getApplication())) {
                     switchToDownloadedMode()
                 }
@@ -2318,19 +2324,59 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
+    private suspend fun computeDownloadedFileSizes(songs: List<StreamingSong>): Map<String, Long> =
+        withContext(Dispatchers.IO) {
+            if (songs.isEmpty()) return@withContext emptyMap()
+            val result = LinkedHashMap<String, Long>(songs.size)
+            for (song in songs) {
+                val url = song.streamingUrl ?: continue
+                val path = when {
+                    url.startsWith("file:", ignoreCase = true) -> runCatching { android.net.Uri.parse(url).path }.getOrNull()
+                    url.startsWith("/") -> url
+                    else -> null
+                } ?: continue
+                val size = runCatching {
+                    val file = java.io.File(path)
+                    if (file.isFile && file.length() > 0L) file.length() else 0L
+                }.getOrDefault(0L)
+                if (size > 0L) {
+                    result[song.id] = size
+                }
+            }
+            result
+        }
+
     /**
      * Remove a downloaded song.
      */
     fun removeDownload(songId: String) {
+        removeDownloads(listOf(songId))
+    }
+
+    /**
+     * Remove one or more downloaded songs in a single refresh pass.
+     */
+    fun removeDownloads(songIds: Collection<String>) {
+        val uniqueIds = songIds.distinct().filter { it.isNotBlank() }
+        if (uniqueIds.isEmpty()) return
         viewModelScope.launch {
             try {
-                val success = repository.removeDownload(songId)
-                if (success) {
+                var removedCount = 0
+                for (id in uniqueIds) {
+                    if (repository.removeDownload(id)) {
+                        removedCount++
+                    }
+                }
+                if (removedCount > 0) {
                     val downloaded = repository.getDownloadedSongs().first()
                     _downloadedSongs.value = downloaded
                     _downloadedAlbums.value = deriveAlbumsFromSongs(downloaded, limit = 500)
                     _downloadedArtists.value = deriveArtistsFromSongs(downloaded, limit = 500)
-                    showToast("Download removed")
+                    _downloadedSongSizesById.value = computeDownloadedFileSizes(downloaded)
+                    showToast(
+                        if (removedCount == 1) "Download removed"
+                        else "Removed $removedCount downloads"
+                    )
                     if (!_isAuthenticated.value || appSettings.offlineMode.value || !NetworkUtils.isNetworkAvailable(getApplication())) {
                         switchToDownloadedMode()
                     }

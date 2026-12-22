@@ -159,8 +159,11 @@ fun CollapsibleHeaderScreen(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             if (!hideTopBar) {
+            val isCompactWidth = chromahub.rhythm.app.util.windowScreenWidthDp() < 360
             val collapsedFraction = if (isFixedCompactHeader) 1f else scrollBehavior.state.collapsedFraction
-            val fontSize = (24 + (32 - 24) * (1 - collapsedFraction)).sp // Interpolate between 24sp and 32sp
+            val minTitleSize = if (isCompactWidth) 20f else 24f
+            val maxTitleSize = if (isCompactWidth) 26f else 32f
+            val fontSize = (minTitleSize + (maxTitleSize - minTitleSize) * (1 - collapsedFraction)).sp
             val headerForeground = if (contentBehindHeader) Color.White else MaterialTheme.colorScheme.onSurface
 
             val topBarTitle: @Composable () -> Unit = {
@@ -237,6 +240,7 @@ fun CollapsibleHeaderScreen(
                                     fontSize = fontSize
                                 ),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -746,6 +750,7 @@ fun FixedHeaderScreen(
                                     fontSize = 24.sp
                                 ),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

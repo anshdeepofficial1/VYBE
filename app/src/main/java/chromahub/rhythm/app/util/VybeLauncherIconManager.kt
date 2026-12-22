@@ -85,10 +85,10 @@ object VybeLauncherIconManager {
     }
 
     /**
-     * Records the desired launcher icon alias and applies it rapidly off the main thread
-     * (debounced by 160ms to coalesce rapid taps) so home-screen icon switches feel instant
-     * while never blocking UI interactions. Also backed up by [flushPendingLauncherIconSync]
-     * on `onStop`.
+     * Records the desired launcher icon alias without touching [PackageManager] while the app is
+     * in the foreground (disabling the active `<activity-alias>` mid-session causes Android /
+     * Samsung One UI to close the running app task even with `DONT_KILL_APP`).
+     * The alias swap is flushed cleanly in [flushPendingLauncherIconSync] when the activity stops.
      */
     fun scheduleLauncherIconSync(
         context: Context,
@@ -107,6 +107,17 @@ object VybeLauncherIconManager {
             return
         }
 
+        if (storedApplied == targetSuffix) {
+            pendingAlias = null
+            runCatching {
+                appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_DESIRED_ALIAS)
+                    .apply()
+            }
+            return
+        }
+
         pendingAlias = targetSuffix
 
         runCatching {
@@ -118,13 +129,7 @@ object VybeLauncherIconManager {
 
         synchronized(scheduleLock) {
             pendingSyncFuture?.cancel(false)
-            pendingSyncFuture = runCatching {
-                syncExecutor.schedule(
-                    { flushPendingLauncherIconSyncInternal(appContext) },
-                    160L,
-                    java.util.concurrent.TimeUnit.MILLISECONDS
-                )
-            }.getOrNull()
+            pendingSyncFuture = null
         }
     }
 
@@ -207,6 +212,7 @@ object VybeLauncherIconManager {
             appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_APPLIED_ALIAS, targetSuffix)
+                .remove(KEY_DESIRED_ALIAS)
                 .apply()
         } catch (_: Exception) {
             // Ignore on restricted environments / Robolectric

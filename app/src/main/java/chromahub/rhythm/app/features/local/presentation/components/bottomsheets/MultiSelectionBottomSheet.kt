@@ -137,7 +137,8 @@ fun MultiSelectionBottomSheet(
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
     onAddToBlacklist: (() -> Unit)? = null,
-    onBatchEditTags: (() -> Unit)? = null
+    onBatchEditTags: (() -> Unit)? = null,
+    onDeleteSelected: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -206,6 +207,7 @@ fun MultiSelectionBottomSheet(
                         onGoToArtist,
                         onAddToBlacklist,
                         onBatchEditTags,
+                        onDeleteSelected,
                         primaryContainer,
                         onPrimaryContainer,
                         secondaryContainer,
@@ -306,6 +308,21 @@ fun MultiSelectionBottomSheet(
                                         containerColor = secondaryContainer,
                                         iconColor = onSecondaryContainer,
                                         onClick = { onBatchEditTags() }
+                                    )
+                                )
+                            }
+                            if (onDeleteSelected != null) {
+                                add(
+                                    MultiOptionItem(
+                                        icon = RhythmIcons.Delete,
+                                        text = if (selectedSongs.size == 1) {
+                                            context.getString(R.string.action_delete_song)
+                                        } else {
+                                            "Delete (${selectedSongs.size})"
+                                        },
+                                        containerColor = errorContainer,
+                                        iconColor = errorColor,
+                                        onClick = { onDeleteSelected() }
                                     )
                                 )
                             }

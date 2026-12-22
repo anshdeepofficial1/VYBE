@@ -119,7 +119,10 @@ import chromahub.rhythm.app.shared.presentation.components.common.ThumbStyle
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.LicensesBottomSheet
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.UpdateBottomSheet
 import chromahub.rhythm.app.ui.utils.LazyListStateSaver
+import chromahub.rhythm.app.features.local.presentation.components.dialogs.SpotifyImportDialog
 import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
+import chromahub.rhythm.app.features.streaming.presentation.viewmodel.StreamingMusicViewModel
+import chromahub.rhythm.app.util.windowScreenWidthDp
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveShapeProvider
 import chromahub.rhythm.app.shared.presentation.components.common.ExpressiveShapes
 import chromahub.rhythm.app.shared.presentation.components.common.buildSplashBackdropShapes
@@ -168,12 +171,17 @@ import chromahub.rhythm.app.shared.presentation.screens.settings.SettingGroup
 @Composable
 fun PlaylistsSettingsScreen(
     onBackClick: () -> Unit,
-    onNavigateTo: (String) -> Unit = {}
+    onNavigateTo: (String) -> Unit = {},
+    streamingViewModel: StreamingMusicViewModel? = null
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val appSettings = AppSettings.getInstance(context)
     val musicViewModel: MusicViewModel = viewModel()
+    val effectiveStreamingViewModel: StreamingMusicViewModel = streamingViewModel ?: viewModel()
+    val appMode by appSettings.appMode.collectAsState()
+    val isStreamingMode = appMode == "STREAMING"
+    val isCompactWidth = windowScreenWidthDp() < 360
     val playlists by musicViewModel.playlists.collectAsState()
     val defaultPlaylistsEnabled by appSettings.defaultPlaylistsEnabled.collectAsState()
 
@@ -185,6 +193,7 @@ fun PlaylistsSettingsScreen(
     var playlistToDelete by remember { mutableStateOf<Playlist?>(null) }
     var showBulkExportDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showSpotifyImportDialog by remember { mutableStateOf(false) }
     var showOperationProgress by remember { mutableStateOf(false) }
     var operationProgressText by remember { mutableStateOf("") }
     var showCleanupConfirmDialog by remember { mutableStateOf(false) }
@@ -205,6 +214,15 @@ fun PlaylistsSettingsScreen(
                     onClick = {
                         HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                         showCreatePlaylistDialog = true
+                    }
+                ),
+                SettingItem(
+                    MaterialSymbolIcon("library_music"),
+                    context.getString(R.string.settings_import_spotify_playlist),
+                    context.getString(R.string.settings_import_spotify_playlist_desc),
+                    onClick = {
+                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                        showSpotifyImportDialog = true
                     }
                 ),
                 SettingItem(
@@ -344,15 +362,20 @@ fun PlaylistsSettingsScreen(
                             containerColor = MaterialTheme.colorScheme.primaryContainer
                         )
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(if (isCompactWidth) 12.dp else 16.dp)) {
                             Text(
                                 text = "${playlists.size}",
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = context.getString(R.string.settings_total),
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -363,15 +386,20 @@ fun PlaylistsSettingsScreen(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer
                         )
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(if (isCompactWidth) 12.dp else 16.dp)) {
                             Text(
                                 text = "${userPlaylists.size}",
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = context.getString(R.string.settings_custom),
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -387,15 +415,20 @@ fun PlaylistsSettingsScreen(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer
                         )
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(modifier = Modifier.padding(if (isCompactWidth) 12.dp else 16.dp)) {
                             Text(
                                 text = "${defaultPlaylists.size}",
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = context.getString(R.string.settings_default),
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -499,6 +532,22 @@ fun PlaylistsSettingsScreen(
                 musicViewModel.exportAllPlaylists(format, includeDefault, directoryUri) { result ->
                     showOperationProgress = false
                 }
+            }
+        )
+    }
+
+    if (showSpotifyImportDialog) {
+        SpotifyImportDialog(
+            onDismiss = { showSpotifyImportDialog = false },
+            musicViewModel = musicViewModel,
+            streamingViewModel = effectiveStreamingViewModel,
+            isStreamingMode = isStreamingMode,
+            onSuccess = { name, count ->
+                Toast.makeText(
+                    context,
+                    "Imported \"$name\" ($count tracks)",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         )
     }

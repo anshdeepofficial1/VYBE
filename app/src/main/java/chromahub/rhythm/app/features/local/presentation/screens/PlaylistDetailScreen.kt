@@ -222,6 +222,7 @@ fun PlaylistDetailScreen(
     downloadedCount: Int = 0,
     totalDownloadableCount: Int = 0,
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     onToggleSongDownload: ((Song) -> Unit)? = null,
     onUpdatePlaylistArtwork: ((Uri?, (Uri?) -> Unit) -> Unit)? = null,
@@ -1944,6 +1945,7 @@ fun PlaylistDetailScreen(
                                         isMultiSelectMode = isMultiSelectMode,
                                         isSelected = selectedSongs.contains(song.id),
                                         isDownloaded = isStreamingPlaylist && streamingDownloadedSongIds.contains(song.id),
+                                        downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                         isDownloading = isStreamingPlaylist && streamingDownloadingSongIds.contains(song.id),
                                         onMoreClick = if (!isReorderMode) {
                                             {
@@ -2706,6 +2708,7 @@ fun PlaylistDetailScreen(
                                 isMultiSelectMode = isMultiSelectMode,
                                 isSelected = selectedSongs.contains(song.id),
                                 isDownloaded = isStreamingPlaylist && streamingDownloadedSongIds.contains(song.id),
+                                downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                 isDownloading = isStreamingPlaylist && streamingDownloadingSongIds.contains(song.id),
                                 onMoreClick = if (!isReorderMode) {
                                     {
@@ -3064,6 +3067,7 @@ fun PlaylistSongItem(
     isMultiSelectMode: Boolean = false,
     isSelected: Boolean = false,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     onMoreClick: (() -> Unit)? = null,
     dragHandleModifier: Modifier = Modifier
@@ -3323,14 +3327,29 @@ fun PlaylistSongItem(
                         color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
                     )
                 } else if (isDownloaded) {
-                    Icon(
-                        imageVector = RhythmIcons.CheckCircle,
-                        contentDescription = stringResource(R.string.streaming_downloaded),
-                        tint = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(16.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        val sizeText = downloadedFileSizeBytes?.let {
+                            chromahub.rhythm.app.shared.presentation.components.common.formatDownloadFileSize(it)
+                        }.orEmpty()
+                        if (sizeText.isNotBlank()) {
+                            Text(
+                                text = sizeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(end = 4.dp)
+                            )
+                        }
+                        Icon(
+                            imageVector = RhythmIcons.CheckCircle,
+                            contentDescription = stringResource(R.string.streaming_downloaded),
+                            tint = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 

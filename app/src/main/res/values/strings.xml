@@ -3053,7 +3053,9 @@
     <string name="rhythm_theme_galactic_title">Galactic Empire</string>
     <string name="rhythm_theme_galactic_desc">Starfield warp, laser blaster bolts &amp; lightsaber glow</string>
     <string name="rhythm_theme_winter_title">Winter</string>
-    <string name="rhythm_theme_winter_desc">Snowfall, northern lights pine vista &amp; New Year sparkles</string>
+    <string name="rhythm_theme_winter_desc">Aurora borealis, crystalline snowfall &amp; New Year fireworks</string>
+    <string name="rhythm_theme_hogwarts_title">Wizarding Hall</string>
+    <string name="rhythm_theme_hogwarts_desc">Floating enchanted candles, starry ceiling &amp; golden spell arcs</string>
     <string name="rhythm_themes_preview_btn">Preview</string>
     <string name="rhythm_themes_apply_btn">Apply Theme</string>
     <string name="rhythm_themes_preview_banner">Live Interactive Preview (Not Applied Yet)</string>
@@ -3062,7 +3064,7 @@
     <string name="rhythm_themes_configuration">Theme Configuration</string>
     <string name="rhythm_themes_logo_section">App Icon &amp; Logo Style</string>
     <string name="rhythm_themes_launcher_icon_title">Home Screen App Icon</string>
-    <string name="rhythm_themes_launcher_icon_desc">Match your active theme or pin a custom icon on your home screen</string>
+    <string name="rhythm_themes_launcher_icon_desc">Match your active theme or pin a custom icon on your home screen (updates when you leave the app)</string>
     <string name="rhythm_themes_inapp_logo_title">In-App &amp; Opening Logo</string>
     <string name="rhythm_themes_inapp_logo_desc">Style VYBE wordmarks on launch, headers, player, and dialogs</string>
     <string name="rhythm_themes_mode_title">Activation Mode</string>
@@ -3110,4 +3112,12 @@
     <string name="lyrics_settings_auto_bt_sync_desc">Automatically offset Bluetooth audio latency (-220 ms) while listening wirelessly</string>
     <string name="lyrics_settings_global_offset_title">Global Lyrics Timing Offset</string>
     <string name="lyrics_settings_global_offset_desc">Fine-tune lyrics lead or delay across all songs</string>
+    <string name="rhythm_themes_show_home_banner_title">Show Theme Banner on Home</string>
+    <string name="rhythm_themes_show_home_banner_desc">Display the active theme name, dates, and effect button on Home</string>
+    <string name="rhythm_themes_home_banner_hidden_toast">Theme banner hidden — turn it back on in VYBE Themes</string>
+    <string name="rhythm_themes_hide_banner_cd">Hide theme banner</string>
+    <string name="search_index_rhythm_themes_home_banner_title">Home Theme Banner</string>
+    <string name="search_index_rhythm_themes_home_banner_desc">Show or hide the active theme info card on the Home screen</string>
+    <string name="settings_import_spotify_playlist">Import Spotify Playlist</string>
+    <string name="settings_import_spotify_playlist_desc">Paste a public Spotify playlist link to import tracks, creator name, and cover art</string>
 </resources>

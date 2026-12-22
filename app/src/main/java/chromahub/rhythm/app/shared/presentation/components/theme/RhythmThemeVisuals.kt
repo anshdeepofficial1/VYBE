@@ -97,6 +97,7 @@ fun rhythmThemeProgressColor(
         RhythmThemeEffectType.WINTER_SNOW_AND_SPARKLE -> {
             if (activeTheme.isNewYearSparkleActive) Color(0xFFFFD54F) else Color(0xFF38BDF8)
         }
+        RhythmThemeEffectType.WIZARDING_MAGIC -> Color(0xFFF59E0B)
         RhythmThemeEffectType.NONE -> defaultColor
     }
 }
@@ -111,7 +112,8 @@ fun RhythmHomeMoodBanner(
     onTriggerEffect: () -> Unit,
     modifier: Modifier = Modifier,
     onClickBanner: (() -> Unit)? = null,
-    overrideSubtitle: String? = null
+    overrideSubtitle: String? = null,
+    onDismiss: (() -> Unit)? = null
 ) {
     val pack = activeTheme.pack
     val isDarkBg = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -291,6 +293,30 @@ fun RhythmHomeMoodBanner(
                             )
                         }
                     }
+                    RhythmThemeEffectType.WIZARDING_MAGIC -> {
+                        val candleGlowR = (size.width * 0.40f).coerceAtLeast(1f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    primaryAccent.copy(alpha = if (isDarkBg) 0.24f else 0.16f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.80f, size.height * 0.28f),
+                                radius = candleGlowR
+                            ),
+                            radius = candleGlowR,
+                            center = Offset(size.width * 0.80f, size.height * 0.28f)
+                        )
+                        for (i in 0..8) {
+                            val sx = ((i * 53 + 17) % 100) / 100f * size.width
+                            val sy = ((i * 37 + 9) % 100) / 100f * size.height
+                            drawCircle(
+                                color = Color(0xFFFDE68A).copy(alpha = if (isDarkBg) 0.55f else 0.35f),
+                                radius = (1.0f + (i % 2) * 0.7f).dp.toPx(),
+                                center = Offset(sx, sy)
+                            )
+                        }
+                    }
                     else -> Unit
                 }
             }
@@ -300,13 +326,14 @@ fun RhythmHomeMoodBanner(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -331,7 +358,10 @@ fun RhythmHomeMoodBanner(
                                     text = badgeLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDarkBg) primaryAccent else MaterialTheme.colorScheme.onSurface
+                                    color = if (isDarkBg) primaryAccent else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -340,7 +370,9 @@ fun RhythmHomeMoodBanner(
                                 text = pack.scheduleLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f, fill = false),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -352,6 +384,7 @@ fun RhythmHomeMoodBanner(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
 
@@ -370,18 +403,37 @@ fun RhythmHomeMoodBanner(
                     }
                 }
 
-                FilledTonalIconButton(
-                    onClick = onTriggerEffect,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = primaryAccent.copy(alpha = 0.22f),
-                        contentColor = if (isDarkBg) primaryAccent else MaterialTheme.colorScheme.onSurface
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = MaterialSymbolIcon("auto_awesome", filled = true),
-                        contentDescription = stringResource(R.string.exp_rhythm_themes_test_effect),
-                        modifier = Modifier.size(20.dp)
-                    )
+                    FilledTonalIconButton(
+                        onClick = onTriggerEffect,
+                        modifier = Modifier.size(38.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = primaryAccent.copy(alpha = 0.22f),
+                            contentColor = if (isDarkBg) primaryAccent else MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("auto_awesome", filled = true),
+                            contentDescription = stringResource(R.string.exp_rhythm_themes_test_effect),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    if (onDismiss != null) {
+                        androidx.compose.material3.IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("close"),
+                                contentDescription = stringResource(R.string.rhythm_themes_hide_banner_cd),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -581,6 +633,20 @@ fun RhythmPlayerArtworkEffect(
                         outline = outline,
                         color = primaryAccent.copy(alpha = 0.42f),
                         style = Stroke(width = 1.5.dp.toPx())
+                    )
+                }
+                RhythmThemeEffectType.WIZARDING_MAGIC -> {
+                    val outline = artworkShape.createOutline(size, layoutDirection, this)
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFFFDE68A).copy(alpha = 0.65f),
+                                primaryAccent.copy(alpha = 0.48f),
+                                secondaryAccent.copy(alpha = 0.42f)
+                            )
+                        ),
+                        style = Stroke(width = 1.8.dp.toPx())
                     )
                 }
                 else -> Unit
@@ -816,6 +882,30 @@ fun RhythmThemeMiniPoster(
                     drawCircle(Color(0xFFFFD54F), 2.2.dp.toPx(), Offset(w * 0.5f, h * 0.36f))
                     drawCircle(Color.White.copy(alpha = 0.9f), 1.4.dp.toPx(), Offset(w * 0.24f, h * 0.22f))
                     drawCircle(Color.White.copy(alpha = 0.85f), 1.2.dp.toPx(), Offset(w * 0.78f, h * 0.48f))
+                }
+                RhythmThemeEffectType.WIZARDING_MAGIC -> {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            listOf(Color(0xFF060917), Color(0xFF0F172A), Color(0xFF1E1B4B))
+                        )
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(Color(0xFFF59E0B).copy(alpha = 0.46f), Color.Transparent),
+                            center = Offset(w * 0.5f, h * 0.34f),
+                            radius = (w * 0.55f).coerceAtLeast(1f)
+                        ),
+                        radius = (w * 0.55f).coerceAtLeast(1f),
+                        center = Offset(w * 0.5f, h * 0.34f)
+                    )
+                    for (c in intArrayOf(24, 50, 76)) {
+                        val cx = w * (c / 100f)
+                        val cy = h * (if (c == 50) 0.46f else 0.60f)
+                        drawLine(Color(0xFFFFFBEB), Offset(cx, cy), Offset(cx, cy + 12.dp.toPx()), strokeWidth = 2.6.dp.toPx())
+                        drawCircle(Color(0xFFFDE68A), 2.4.dp.toPx(), Offset(cx, cy - 2.dp.toPx()))
+                    }
+                    drawCircle(Color.White.copy(alpha = 0.85f), 1.1.dp.toPx(), Offset(w * 0.2f, h * 0.18f))
+                    drawCircle(Color(0xFF93C5FD).copy(alpha = 0.85f), 1.2.dp.toPx(), Offset(w * 0.82f, h * 0.22f))
                 }
                 RhythmThemeEffectType.NONE -> {
                     drawRect(pack.seedColor)

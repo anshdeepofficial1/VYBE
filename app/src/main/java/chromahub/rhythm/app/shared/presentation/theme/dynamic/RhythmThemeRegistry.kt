@@ -22,6 +22,7 @@ object RhythmThemeRegistry {
     const val ID_PANDORA = "pandora"
     const val ID_GALACTIC = "galactic"
     const val ID_WINTER = "winter"
+    const val ID_HOGWARTS = "hogwarts"
 
     val DOOM = RhythmThemePack(
         id = ID_DOOM,
@@ -176,6 +177,27 @@ object RhythmThemeRegistry {
         darkSurfaceTint = Color(0xFF050D14)
     )
 
+    val HOGWARTS = RhythmThemePack(
+        id = ID_HOGWARTS,
+        titleRes = R.string.rhythm_theme_hogwarts_title,
+        priority = 9,
+        schedule = RhythmThemeSchedule(
+            start = RhythmMonthDay(12, 25),
+            end = RhythmMonthDay(2, 7)
+        ),
+        seedColor = Color(0xFFF59E0B),
+        paletteStyle = "TONAL_SPOT",
+        tintStrength = 0.44f,
+        defaultBlendMode = RhythmThemeBlendMode.FULL_PALETTE,
+        effectType = RhythmThemeEffectType.WIZARDING_MAGIC,
+        isReactiveTakeover = false,
+        scheduleLabel = "Dec 25 – Feb 7",
+        descriptionRes = R.string.rhythm_theme_hogwarts_desc,
+        tagLabel = "WIZARDING",
+        secondaryAccentColor = Color(0xFF60A5FA),
+        darkSurfaceTint = Color(0xFF070B18)
+    )
+
     val packs: List<RhythmThemePack> = listOf(
         DOOM,
         GOTHAM,
@@ -183,6 +205,7 @@ object RhythmThemeRegistry {
         DUNE,
         PANDORA,
         GALACTIC,
+        HOGWARTS,
         WINTER
     )
 

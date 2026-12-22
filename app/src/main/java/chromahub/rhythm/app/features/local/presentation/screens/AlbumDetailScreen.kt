@@ -209,6 +209,7 @@ fun AlbumDetailScreen(
     totalDownloadableCount: Int = 0,
     onDownloadAll: (() -> Unit)? = null,
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     onToggleSongDownload: ((Song) -> Unit)? = null,
     currentSong: Song? = null,
@@ -730,6 +731,7 @@ fun AlbumDetailScreen(
                                                 isPlaying = isPlaying,
                                                 useHoursFormat = useHoursFormat,
                                                 isDownloaded = isStreamingMode && streamingDownloadedSongIds.contains(song.id),
+                                                downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                                 isDownloading = isStreamingMode && streamingDownloadingSongIds.contains(song.id),
                                                 onClick = { onSongClickInContext(song, displaySongs) },
                                                 onMoreClick = {
@@ -1256,6 +1258,7 @@ fun AlbumDetailScreen(
                                         isPlaying = isPlaying,
                                         useHoursFormat = useHoursFormat,
                                         isDownloaded = isStreamingMode && streamingDownloadedSongIds.contains(song.id),
+                                        downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                         isDownloading = isStreamingMode && streamingDownloadingSongIds.contains(song.id),
                                         onClick = { onSongClickInContext(song, displaySongs) },
                                         onMoreClick = {
@@ -1605,6 +1608,7 @@ private fun AlbumSongItem(
     isPlaying: Boolean = false,
     useHoursFormat: Boolean = false,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     index: Int = 0,
     totalCount: Int = 0,
@@ -1730,6 +1734,18 @@ private fun AlbumSongItem(
                                 .padding(start = 6.dp)
                                 .size(15.dp)
                         )
+                        val sizeText = downloadedFileSizeBytes?.let {
+                            chromahub.rhythm.app.shared.presentation.components.common.formatDownloadFileSize(it)
+                        }.orEmpty()
+                        if (sizeText.isNotBlank()) {
+                            Text(
+                                text = sizeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -1122,6 +1122,53 @@ private fun LocalNavigationContent(
     val streamingDownloadedSongIds = remember(streamingDownloadedSongs) {
         streamingDownloadedSongs.map { it.id }.toSet()
     }
+    val streamingDownloadedSongSizesById by streamingMusicViewModel.downloadedSongSizesById.collectAsState()
+    var pendingRemoveDownloadSongId by remember { mutableStateOf<String?>(null) }
+    var pendingRemoveDownloadSongTitle by remember { mutableStateOf<String?>(null) }
+
+    if (pendingRemoveDownloadSongId != null) {
+        val targetId = pendingRemoveDownloadSongId!!
+        val targetTitle = pendingRemoveDownloadSongTitle.orEmpty()
+        val sizeText = chromahub.rhythm.app.shared.presentation.components.common
+            .formatDownloadFileSize(streamingDownloadedSongSizesById[targetId] ?: 0L)
+            .takeIf { it.isNotBlank() }
+            ?.let { " ($it)" }
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = {
+                pendingRemoveDownloadSongId = null
+                pendingRemoveDownloadSongTitle = null
+            },
+            title = { Text("Delete downloaded song?") },
+            text = {
+                Text(
+                    if (targetTitle.isNotBlank()) "Remove \"$targetTitle\"$sizeText from offline downloads?"
+                    else "Remove this song$sizeText from offline downloads?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        streamingMusicViewModel.removeDownload(targetId)
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
     val customPlaylistArtworks by appSettings.customPlaylistArtworks.collectAsState()
     val streamingAlbumCatalog = remember(streamingSavedAlbums, streamingNewReleases, streamingDownloadedAlbums) {
         (streamingSavedAlbums + streamingNewReleases + streamingDownloadedAlbums).distinctBy { it.id }
@@ -2576,7 +2623,8 @@ private fun LocalNavigationContent(
                             if (route == SettingsRoutes.DEFAULT_PLAYLISTS) {
                                 navController.navigate(Screen.TunerDefaultPlaylists.route)
                             }
-                        }
+                        },
+                        streamingViewModel = streamingMusicViewModel
                     )
                 }
 
@@ -3047,11 +3095,10 @@ private fun LocalNavigationContent(
                             { streamingMusicViewModel.downloadSongs(albumSongs) }
                         } else null,
                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                         onToggleSongDownload = { localSong ->
-                            if (streamingDownloadedSongIds.contains(localSong.id)) {
-                                streamingMusicViewModel.removeDownload(localSong.id)
-                            } else {
+                            if (!streamingDownloadedSongIds.contains(localSong.id)) {
                                 val target = albumSongsById[localSong.id] ?: localSong.toStreamingSongFallback()
                                 streamingMusicViewModel.downloadSong(target)
                             }
@@ -3084,7 +3131,8 @@ private fun LocalNavigationContent(
                             isDownloading = streamingDownloadingSongIds.contains(currentSelectedSong.id),
                             onToggleDownload = {
                                 if (streamingDownloadedSongIds.contains(currentSelectedSong.id)) {
-                                    streamingMusicViewModel.removeDownload(currentSelectedSong.id)
+                                    pendingRemoveDownloadSongId = currentSelectedSong.id
+                                    pendingRemoveDownloadSongTitle = currentSelectedSong.title
                                 } else {
                                     val orig = streamingSongById[currentSelectedSong.id]
                                     if (orig != null) {
@@ -3349,11 +3397,10 @@ private fun LocalNavigationContent(
                         },
                         favoriteSongs = streamingLikedSongIds,
                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                         onToggleSongDownload = { localSong ->
-                            if (streamingDownloadedSongIds.contains(localSong.id)) {
-                                streamingMusicViewModel.removeDownload(localSong.id)
-                            } else {
+                            if (!streamingDownloadedSongIds.contains(localSong.id)) {
                                 val target = artistSongsById[localSong.id] ?: localSong.toStreamingSongFallback()
                                 streamingMusicViewModel.downloadSong(target)
                             }
@@ -3404,7 +3451,8 @@ private fun LocalNavigationContent(
                             isDownloading = streamingDownloadingSongIds.contains(currentSelectedSong.id),
                             onToggleDownload = {
                                 if (streamingDownloadedSongIds.contains(currentSelectedSong.id)) {
-                                    streamingMusicViewModel.removeDownload(currentSelectedSong.id)
+                                    pendingRemoveDownloadSongId = currentSelectedSong.id
+                                    pendingRemoveDownloadSongTitle = currentSelectedSong.title
                                 } else {
                                     val orig = streamingSongById[currentSelectedSong.id]
                                     if (orig != null) {
@@ -3543,11 +3591,10 @@ private fun LocalNavigationContent(
                         downloadedCount = downloadedCount,
                         totalDownloadableCount = totalDownloadableCount,
                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                         onToggleSongDownload = { localSong ->
-                            if (streamingDownloadedSongIds.contains(localSong.id)) {
-                                streamingMusicViewModel.removeDownload(localSong.id)
-                            } else {
+                            if (!streamingDownloadedSongIds.contains(localSong.id)) {
                                 val target = playlistTracksById[localSong.id] ?: localSong.toStreamingSongFallback()
                                 streamingMusicViewModel.downloadSong(target)
                             }
@@ -4116,12 +4163,11 @@ private fun LocalNavigationContent(
                         }) else null,
                         streamingFavoriteSongIds = streamingLikedSongIds,
                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                         streamingDownloadProgressById = streamingDownloadProgressById,
                         onStreamingToggleDownload = { song ->
-                            if (streamingDownloadedSongIds.contains(song.id)) {
-                                streamingMusicViewModel.removeDownload(song.id)
-                            } else {
+                            if (!streamingDownloadedSongIds.contains(song.id)) {
                                 val orig = streamingSongById[song.id]
                                 if (orig != null) {
                                     streamingMusicViewModel.downloadSong(orig)

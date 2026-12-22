@@ -85,6 +85,7 @@ fun RhythmThemesSettingsScreen(
     val rhythmThemesSelectedId by appSettings.rhythmThemesSelectedId.collectAsState()
     val rhythmThemesBlendMode by appSettings.rhythmThemesBlendMode.collectAsState()
     val rhythmThemesEffectsEnabled by appSettings.rhythmThemesEffectsEnabled.collectAsState()
+    val rhythmThemesShowHomeBanner by appSettings.rhythmThemesShowHomeBanner.collectAsState()
     val rhythmThemesLauncherIconMode by appSettings.rhythmThemesLauncherIconMode.collectAsState()
     val rhythmThemesInAppLogoMode by appSettings.rhythmThemesInAppLogoMode.collectAsState()
     val batterySaverEnabled by appSettings.batterySaverEnabled.collectAsState()
@@ -357,6 +358,23 @@ fun RhythmThemesSettingsScreen(
                                     HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
                                     appSettings.setRhythmThemesEffectsEnabled(!rhythmThemesEffectsEnabled)
                                 }
+                            }
+                        ),
+                        Material3SettingsItem(
+                            icon = MaterialSymbolIcon("view_agenda"),
+                            title = { Text(stringResource(R.string.rhythm_themes_show_home_banner_title)) },
+                            description = { Text(stringResource(R.string.rhythm_themes_show_home_banner_desc)) },
+                            trailingContent = {
+                                TunerAnimatedSwitch(
+                                    checked = rhythmThemesShowHomeBanner,
+                                    onCheckedChange = { show ->
+                                        appSettings.setRhythmThemesShowHomeBanner(show)
+                                    }
+                                )
+                            },
+                            onClick = {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                appSettings.setRhythmThemesShowHomeBanner(!rhythmThemesShowHomeBanner)
                             }
                         )
                     )

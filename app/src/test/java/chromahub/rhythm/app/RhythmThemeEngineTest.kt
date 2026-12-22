@@ -118,9 +118,19 @@ class RhythmThemeEngineTest {
         assertEquals(RhythmThemeRegistry.ID_WINTER, jan5?.pack?.id)
         assertFalse(jan5?.isNewYearSparkleActive == true)
 
+        val jan6 = RhythmThemeRegistry.resolveActiveState(
+            today = LocalDate.of(2027, 1, 6),
+            mode = RhythmThemeSelectionMode.AUTO,
+            manualPackId = null,
+            blendMode = RhythmThemeBlendMode.FULL_PALETTE,
+            effectsEnabled = true
+        )
+        assertEquals(RhythmThemeRegistry.ID_HOGWARTS, jan6?.pack?.id)
+        assertEquals(RhythmThemeEffectType.WIZARDING_MAGIC, jan6?.pack?.effectType)
+
         assertNull(
             RhythmThemeRegistry.resolveActiveState(
-                today = LocalDate.of(2027, 1, 6),
+                today = LocalDate.of(2027, 2, 8),
                 mode = RhythmThemeSelectionMode.AUTO,
                 manualPackId = null,
                 blendMode = RhythmThemeBlendMode.FULL_PALETTE,
@@ -384,17 +394,18 @@ class RhythmThemeEngineTest {
     fun allMovieAndSeasonalPacksExposeUniqueEffectsAndTags() {
         val packs = RhythmThemeRegistry.packs
         val ids = packs.map { it.id }.toSet()
-        assertEquals(7, ids.size)
+        assertEquals(8, ids.size)
         assertTrue(RhythmThemeRegistry.ID_DOOM in ids)
         assertTrue(RhythmThemeRegistry.ID_GOTHAM in ids)
         assertTrue(RhythmThemeRegistry.ID_SPIDER_VERSE in ids)
         assertTrue(RhythmThemeRegistry.ID_DUNE in ids)
         assertTrue(RhythmThemeRegistry.ID_PANDORA in ids)
         assertTrue(RhythmThemeRegistry.ID_GALACTIC in ids)
+        assertTrue(RhythmThemeRegistry.ID_HOGWARTS in ids)
         assertTrue(RhythmThemeRegistry.ID_WINTER in ids)
 
         val effectTypes = packs.map { it.effectType }.toSet()
-        assertEquals(7, effectTypes.size)
+        assertEquals(8, effectTypes.size)
         assertFalse(RhythmThemeEffectType.NONE in effectTypes)
         packs.forEach { pack ->
             assertTrue("Expected non-blank tag for ${pack.id}", pack.tagLabel.isNotBlank())

@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.0",
-  "versionCode": 20000,
-  "tag": "v2.0.0",
-  "title": "VYBE 2.0.0 — Complete Redesign",
-  "notes": "Upgrading from old VYBE (0.14.x)?\n1. Uninstall your old VYBE app first (old local history & offline data will not carry over).\n2. Download VYBE-2.0.0-githubRelease.apk from github.com/anshdeepofficial1/VYBE/releases/latest.\n3. Tap the APK in your Downloads folder to install fresh!\n\nWHAT'S NEW IN 2.0.0\n• Redesigned Material 3 Expressive UI, smoother launch & crash-free VYBE Themes.\n• Tightened lyrics sync with SimpMusic & KuGou providers + Bluetooth A2DP calibration + toggleable KuGou-style inline lyric strip.\n• Seamless in-app PackageInstaller updates for all future 2.0+ releases.",
+  "versionName": "2.0.1",
+  "versionCode": 20001,
+  "tag": "v2.0.1",
+  "title": "VYBE 2.0.1",
+  "notes": "WHAT'S NEW IN 2.0.1\n• Seamless theme switching (no app exit on apply; launcher icon updates on leave) & toggleable Home theme banner.\n• Upgraded cinematic animations across all 8 VYBE Themes (Doom Earth-tear rift, fractal Gotham lightning, Spider-Man shooting hand + catenary silk web, Dune orbital bombs & sandstorm, Pandora vines, Galactic hyperspace & deflector shield, Winter aurora + fireworks) plus the new Wizarding Hall theme (Dec 25 – Feb 7).\n• Safer offline downloads (tick tap no longer deletes; tap-and-hold multi-select Delete confirmation) with file sizes shown across the app.\n• Polished Top Trending Audio with #1 Chart Leader spotlight & track menu, Spotify Playlist Import inside Settings & Settings Search, and compact/small-display responsive text fixes.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-2.0.0-githubRelease.apk",
-      "size": 34833274,
-      "sizeBytes": 34833274,
-      "sha256": "57e28f83ba80144bcca6190f6c5df44715dfb9b0ef13cbe9fff227f00f2ff214",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.0/VYBE-2.0.0-githubRelease.apk"
+      "name": "VYBE-2.0.1-githubRelease.apk",
+      "size": 34871122,
+      "sizeBytes": 34871122,
+      "sha256": "1f7ea11a267891bb5c74e20ca5c80e9aa7796edfb16f93ea830edb387800f0f8",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.1/VYBE-2.0.1-githubRelease.apk"
     }
   ]
 }

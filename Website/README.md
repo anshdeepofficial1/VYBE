@@ -8,7 +8,7 @@ Static multi-page cinematic website for VYBE (`https://vybetune.vercel.app`). De
 
 ## Pages
 - `index.html` — Cinematic 7-stage scroll journey
-- `features.html` — Full VYBE v2.0.0 feature overview
+- `features.html` — Full VYBE v2.0.1 feature overview
 - `download.html` — Live GitHub Releases universal APK resolver
 - `countdown.html` — Relaunch countdown to Dec 17, 2026 • 8:00 PM IST
 - `changelog.html` — Release notes (synced from GitHub Releases API)

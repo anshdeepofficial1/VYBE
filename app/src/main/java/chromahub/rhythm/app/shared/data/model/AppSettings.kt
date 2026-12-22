@@ -433,6 +433,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_RHYTHM_THEMES_EFFECTS_ENABLED = "rhythm_themes_effects_enabled"
         private const val KEY_RHYTHM_THEMES_LAUNCHER_ICON_MODE = "rhythm_themes_launcher_icon_mode"
         private const val KEY_RHYTHM_THEMES_IN_APP_LOGO_MODE = "rhythm_themes_in_app_logo_mode"
+        private const val KEY_RHYTHM_THEMES_SHOW_HOME_BANNER = "rhythm_themes_show_home_banner"
         
         // Blacklisted Songs
         private const val KEY_BLACKLISTED_SONGS = "blacklisted_songs"
@@ -2391,6 +2392,9 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
 
     private val _rhythmThemesInAppLogoMode = MutableStateFlow(prefs.getString(KEY_RHYTHM_THEMES_IN_APP_LOGO_MODE, "AUTO") ?: "AUTO")
     val rhythmThemesInAppLogoMode: StateFlow<String> = _rhythmThemesInAppLogoMode.asStateFlow()
+
+    private val _rhythmThemesShowHomeBanner = MutableStateFlow(prefs.getBoolean(KEY_RHYTHM_THEMES_SHOW_HOME_BANNER, true))
+    val rhythmThemesShowHomeBanner: StateFlow<Boolean> = _rhythmThemesShowHomeBanner.asStateFlow()
     
     // Blacklisted Songs
     private val _blacklistedSongs = MutableStateFlow<List<String>>(
@@ -4784,6 +4788,11 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         prefs.edit { putString(KEY_RHYTHM_THEMES_IN_APP_LOGO_MODE, mode) }
         _rhythmThemesInAppLogoMode.value = mode
     }
+
+    fun setRhythmThemesShowHomeBanner(show: Boolean) {
+        prefs.edit { putBoolean(KEY_RHYTHM_THEMES_SHOW_HOME_BANNER, show) }
+        _rhythmThemesShowHomeBanner.value = show
+    }
     fun addToBlacklist(songId: String) {
         val currentList = _blacklistedSongs.value.toMutableList()
         if (!currentList.contains(songId)) {
@@ -6006,6 +6015,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _rhythmThemesEffectsEnabled.value = prefs.getBoolean(KEY_RHYTHM_THEMES_EFFECTS_ENABLED, true)
         _rhythmThemesLauncherIconMode.value = prefs.getString(KEY_RHYTHM_THEMES_LAUNCHER_ICON_MODE, "AUTO") ?: "AUTO"
         _rhythmThemesInAppLogoMode.value = prefs.getString(KEY_RHYTHM_THEMES_IN_APP_LOGO_MODE, "AUTO") ?: "AUTO"
+        _rhythmThemesShowHomeBanner.value = prefs.getBoolean(KEY_RHYTHM_THEMES_SHOW_HOME_BANNER, true)
         
         // Library Settings
         _albumViewType.value = AlbumViewType.valueOf(prefs.getString(KEY_ALBUM_VIEW_TYPE, AlbumViewType.GRID.name) ?: AlbumViewType.GRID.name)

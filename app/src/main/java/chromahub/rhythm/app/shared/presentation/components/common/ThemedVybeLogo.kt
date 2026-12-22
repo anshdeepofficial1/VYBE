@@ -107,6 +107,12 @@ object VybeLogoThemeResolver {
             accentColor = Color(0xFF93C5FD),
             splashTagline = "Galactic Transmission"
         )
+        RhythmThemeRegistry.ID_HOGWARTS -> VybeLogoVisualSpec(
+            darkStops = listOf(Color(0xFFFFFBEB), Color(0xFFFDE68A), Color(0xFFF59E0B)),
+            lightStops = listOf(Color(0xFF1E1B4B), Color(0xFFB45309), Color(0xFFD97706)),
+            accentColor = Color(0xFFF59E0B),
+            splashTagline = "Enchanted Great Hall"
+        )
         else -> null
     }
 }
@@ -245,6 +251,9 @@ fun ThemedSplashBackgroundCanvas(
             )
             RhythmThemeRegistry.ID_GALACTIC -> Brush.verticalGradient(
                 listOf(Color(0xFF020408), Color(0xFF0D1629), Color(0xFF020408))
+            )
+            RhythmThemeRegistry.ID_HOGWARTS -> Brush.verticalGradient(
+                listOf(Color(0xFF060917), Color(0xFF0F172A), Color(0xFF1E1B4B))
             )
             else -> null
         }
@@ -420,6 +429,25 @@ fun ThemedSplashBackgroundCanvas(
                         end = Offset(sx + cos(angle) * 12.dp.toPx(), sy + sin(angle) * 12.dp.toPx()),
                         strokeWidth = 1.4.dp.toPx(),
                         cap = StrokeCap.Round
+                    )
+                }
+            }
+
+            RhythmThemeRegistry.ID_HOGWARTS -> {
+                staticBgBrush?.let { drawRect(brush = it) }
+                val glowR = (w * 0.48f * pulse).coerceAtLeast(1f)
+                drawCircle(
+                    color = Color(0xFFF59E0B).copy(alpha = 0.16f * introProgress),
+                    radius = glowR,
+                    center = Offset(cx, cy)
+                )
+                for (i in 0 until 14) {
+                    val sx = w * (0.1f + ((i * 37) % 80) / 100f)
+                    val sy = h * (0.12f + ((i * 23) % 72) / 100f)
+                    drawCircle(
+                        color = Color(0xFFFDE68A).copy(alpha = (0.35f + 0.3f * sin(animPhase * 6.28f + i)) * introProgress),
+                        radius = (1.2f + (i % 2) * 0.9f).dp.toPx(),
+                        center = Offset(sx, sy)
                     )
                 }
             }

@@ -364,6 +364,7 @@ fun LibraryScreen(
     onStreamingSetFavorite: ((Song, Boolean) -> Unit)? = null,
     streamingFavoriteSongIds: Set<String> = emptySet(),
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     streamingDownloadProgressById: Map<String, Float> = emptyMap(),
     onStreamingToggleDownload: ((Song) -> Unit)? = null,
@@ -923,10 +924,98 @@ fun LibraryScreen(
         isRefreshing = isLibraryRefreshing
     }
     
+    var songsPendingDelete by remember { mutableStateOf<List<Song>>(emptyList()) }
+    var pendingDeleteIsDownloadsOnly by remember { mutableStateOf(false) }
+
+    val triggerSelectedDelete: () -> Unit = {
+        val deletableDownloads = selectedSongs.filter { it.id in streamingDownloadedSongIds }
+        when {
+            deletableDownloads.isNotEmpty() -> {
+                pendingDeleteIsDownloadsOnly = true
+                songsPendingDelete = deletableDownloads
+            }
+            !isStreamingMode && selectedSongs.isNotEmpty() -> {
+                pendingDeleteIsDownloadsOnly = false
+                songsPendingDelete = selectedSongs.toList()
+            }
+        }
+    }
+
+    val canDeleteSelectedSongs = remember(selectedSongs, streamingDownloadedSongIds, isStreamingMode) {
+        selectedSongs.any { it.id in streamingDownloadedSongIds } ||
+            (!isStreamingMode && selectedSongs.isNotEmpty())
+    }
+
     BackHandler(enabled = isSelectionMode) {
         multiSelectionState.clearSelection()
     }
-    
+
+    if (songsPendingDelete.isNotEmpty()) {
+        val pending = songsPendingDelete
+        val totalSizeBytes = remember(pending, streamingDownloadedSongSizesById) {
+            pending.sumOf { streamingDownloadedSongSizesById[it.id] ?: 0L }
+        }
+        val sizeSuffix = chromahub.rhythm.app.shared.presentation.components.common
+            .formatDownloadFileSize(totalSizeBytes)
+            .takeIf { it.isNotBlank() }
+            ?.let { " ($it)" }
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = { songsPendingDelete = emptyList() },
+            title = {
+                Text(
+                    text = if (pendingDeleteIsDownloadsOnly) {
+                        if (pending.size == 1) "Delete downloaded song?" else "Delete ${pending.size} downloaded songs?"
+                    } else {
+                        if (pending.size == 1) "Delete song?" else "Delete ${pending.size} songs?"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    text = if (pendingDeleteIsDownloadsOnly) {
+                        if (pending.size == 1) {
+                            "Remove \"${pending.first().title}\"$sizeSuffix from offline downloads?"
+                        } else {
+                            "Remove ${pending.size} selected songs$sizeSuffix from offline downloads?"
+                        }
+                    } else {
+                        if (pending.size == 1) {
+                            "Delete \"${pending.first().title}\" from your device?"
+                        } else {
+                            "Delete ${pending.size} selected songs from your device?"
+                        }
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (pendingDeleteIsDownloadsOnly) {
+                            streamingViewModel?.removeDownloads(pending.map { it.id })
+                        } else {
+                            pending.forEach { musicViewModel.deleteSong(it) }
+                        }
+                        songsPendingDelete = emptyList()
+                        showMultiSelectionSheet = false
+                        multiSelectionState.clearSelection()
+                    }
+                ) {
+                    Text(
+                        text = "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { songsPendingDelete = emptyList() }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
     if (showMultiSelectionSheet && selectedSongs.isNotEmpty()) {
         MultiSelectionBottomSheet(
             selectedSongs = selectedSongs,
@@ -979,7 +1068,11 @@ fun LibraryScreen(
                     showMultiSelectionSheet = false
                     showBatchEditSheet = true
                 }
-            }
+            },
+            onDeleteSelected = if (canDeleteSelectedSongs) ({
+                showMultiSelectionSheet = false
+                triggerSelectedDelete()
+            }) else null
         )
     }
 
@@ -1492,7 +1585,10 @@ fun LibraryScreen(
                                     Text(
                                         text = tabs[index],
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -1664,7 +1760,10 @@ fun LibraryScreen(
                                                             else -> category
                                                         },
                                                         style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 },
                                                 leadingIcon = if (isSelected) {
@@ -1786,6 +1885,7 @@ fun LibraryScreen(
                                             sortOrder = sortOrder,
                                             isStreamingMode = isStreamingMode,
                                             streamingDownloadedSongIds = streamingDownloadedSongIds,
+                                            streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                                             streamingDownloadingSongIds = streamingDownloadingSongIds,
                                             streamingDownloadProgressById = streamingDownloadProgressById,
                                             onStreamingToggleDownload = onStreamingToggleDownload
@@ -1849,6 +1949,7 @@ fun LibraryScreen(
                                             showEmptyRefresh = false,
                                             isStreamingMode = isStreamingMode,
                                             streamingDownloadedSongIds = streamingDownloadedSongIds,
+                                            streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                                             streamingDownloadingSongIds = streamingDownloadingSongIds,
                                             streamingDownloadProgressById = streamingDownloadProgressById,
                                             onStreamingToggleDownload = onStreamingToggleDownload
@@ -1911,6 +2012,7 @@ fun LibraryScreen(
                                         showEmptyRefresh = false,
                                         isStreamingMode = isStreamingMode,
                                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                                         streamingDownloadProgressById = streamingDownloadProgressById,
                                         onStreamingToggleDownload = onStreamingToggleDownload
@@ -1973,6 +2075,7 @@ fun LibraryScreen(
                                         showEmptyRefresh = false,
                                         isStreamingMode = isStreamingMode,
                                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                                         streamingDownloadProgressById = streamingDownloadProgressById,
                                         onStreamingToggleDownload = onStreamingToggleDownload
@@ -2084,6 +2187,7 @@ fun LibraryScreen(
                                         sortOrder = sortOrder,
                                         isStreamingMode = isStreamingMode,
                                         streamingDownloadedSongIds = streamingDownloadedSongIds,
+                                        streamingDownloadedSongSizesById = streamingDownloadedSongSizesById,
                                         streamingDownloadingSongIds = streamingDownloadingSongIds,
                                         streamingDownloadProgressById = streamingDownloadProgressById,
                                         onStreamingToggleDownload = onStreamingToggleDownload
@@ -2311,6 +2415,7 @@ fun LibraryScreen(
                             onMoreActions = {
                                 showMultiSelectionSheet = true
                             },
+                            onDeleteSelected = if (isSelectionMode && canDeleteSelectedSongs) triggerSelectedDelete else null,
                             onBack = {
                                 explorerPath?.let { path ->
                                     explorerPath = getParentPath(path)
@@ -2541,6 +2646,7 @@ fun SingleCardSongsContent(
     showEmptyRefresh: Boolean = true,
     isStreamingMode: Boolean = false,
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     streamingDownloadProgressById: Map<String, Float> = emptyMap(),
     onStreamingToggleDownload: ((Song) -> Unit)? = null,
@@ -2781,6 +2887,7 @@ fun SingleCardSongsContent(
                                 { dismissMenu -> menuBuilder(song, dismissMenu) }
                             },
                             isDownloaded = streamingDownloadedSongIds.contains(song.id),
+                            downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                             isDownloading = streamingDownloadingSongIds.contains(song.id),
                             downloadProgress = streamingDownloadProgressById[song.id],
                             onToggleDownload = if (onStreamingToggleDownload != null && (isStreamingMode || streamingDownloadedSongIds.contains(song.id) || streamingDownloadingSongIds.contains(song.id))) ({ onStreamingToggleDownload.invoke(song) }) else null,
@@ -3543,6 +3650,7 @@ fun LibrarySongItem(
     onLongPress: () -> Unit = {},
     customMenuContent: (@Composable (dismissMenu: () -> Unit) -> Unit)? = null,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     downloadProgress: Float? = null,
     onToggleDownload: (() -> Unit)? = null,
@@ -3720,12 +3828,22 @@ fun LibrarySongItem(
                     val pct = downloadProgress?.takeIf { it >= 0f }?.let { "${(it * 100).toInt()}%" }
                     if (pct != null) "$pct • " else ""
                 } else ""
+                val sizeSuffix = if (isDownloaded && downloadedFileSizeBytes != null && downloadedFileSizeBytes > 0L) {
+                    chromahub.rhythm.app.shared.presentation.components.common
+                        .formatDownloadFileSize(downloadedFileSizeBytes)
+                        .takeIf { it.isNotBlank() }
+                        ?.let { " • $it" }
+                        .orEmpty()
+                } else ""
                 Text(
                     text = buildString {
                         append(downloadPctPrefix)
                         append(song.artist)
-                        append(" • ")
-                        append(song.album)
+                        if (song.album.isNotBlank()) {
+                            append(" • ")
+                            append(song.album)
+                        }
+                        append(sizeSuffix)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = supportingColor,
@@ -3741,6 +3859,15 @@ fun LibrarySongItem(
                 IconButton(
                     onClick = {
                         if (downloadBusy) return@IconButton
+                        if (isDownloaded) {
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                            android.widget.Toast.makeText(
+                                context,
+                                "Downloaded — tap and hold song to select & delete",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                            return@IconButton
+                        }
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
                         onToggleDownload.invoke()
                     },
@@ -3890,6 +4017,7 @@ fun LibrarySongItemWrapper(
     onLongPress: () -> Unit = {},
     customMenuContent: (@Composable (dismissMenu: () -> Unit) -> Unit)? = null,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     downloadProgress: Float? = null,
     onToggleDownload: (() -> Unit)? = null,
@@ -3971,6 +4099,7 @@ fun LibrarySongItemWrapper(
                 onLongPress = onLongPress,
                 customMenuContent = customMenuContent,
                 isDownloaded = isDownloaded,
+                downloadedFileSizeBytes = downloadedFileSizeBytes,
                 isDownloading = isDownloading,
                 downloadProgress = downloadProgress,
                 onToggleDownload = onToggleDownload,
@@ -6235,6 +6364,7 @@ private fun LibraryBottomBar(
     onShuffle: () -> Unit,
     onPlaySelected: () -> Unit,
     onMoreActions: () -> Unit,
+    onDeleteSelected: (() -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -6476,6 +6606,30 @@ private fun LibraryBottomBar(
                                 maxLines = 1
                             )
                         }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = isSelectionMode && onDeleteSelected != null,
+                    enter = fadeIn() + expandHorizontally(),
+                    exit = fadeOut() + shrinkHorizontally()
+                ) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                            onDeleteSelected?.invoke()
+                        },
+                        modifier = Modifier.size(48.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Delete,
+                            contentDescription = "Delete selected",
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
 
@@ -6927,6 +7081,7 @@ fun YearGroupedSongsContent(
     sortOrder: MusicViewModel.SortOrder = MusicViewModel.SortOrder.TITLE_ASC,
     isStreamingMode: Boolean = false,
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     streamingDownloadProgressById: Map<String, Float> = emptyMap(),
     onStreamingToggleDownload: ((Song) -> Unit)? = null,
@@ -7052,6 +7207,7 @@ fun YearGroupedSongsContent(
                             selectionIndex = selectionIndex,
                             onLongPress = { onSongLongPress(song) },
                             isDownloaded = streamingDownloadedSongIds.contains(song.id),
+                            downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                             isDownloading = streamingDownloadingSongIds.contains(song.id),
                             downloadProgress = streamingDownloadProgressById[song.id],
                             onToggleDownload = if (onStreamingToggleDownload != null && (isStreamingMode || streamingDownloadedSongIds.contains(song.id) || streamingDownloadingSongIds.contains(song.id))) ({ onStreamingToggleDownload.invoke(song) }) else null,

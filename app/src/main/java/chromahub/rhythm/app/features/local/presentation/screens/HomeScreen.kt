@@ -436,9 +436,56 @@ fun HomeScreen(
 
 
     val homeDownloadedSongs = streamingViewModel?.downloadedSongs?.collectAsState()?.value ?: emptyList()
+    val homeDownloadedSongSizesById = streamingViewModel?.downloadedSongSizesById?.collectAsState()?.value ?: emptyMap()
     val homeDownloadingSongIds = streamingViewModel?.downloadingSongIds?.collectAsState()?.value ?: emptySet()
     val homeDownloadedSongIds = remember(homeDownloadedSongs) { homeDownloadedSongs.map { it.id }.toSet() }
     val rawHomeSections = streamingViewModel?.homeSections?.collectAsState()?.value ?: emptyList()
+    var pendingRemoveDownloadSongId by remember { mutableStateOf<String?>(null) }
+    var pendingRemoveDownloadSongTitle by remember { mutableStateOf<String?>(null) }
+
+    if (pendingRemoveDownloadSongId != null && streamingViewModel != null) {
+        val targetId = pendingRemoveDownloadSongId!!
+        val targetTitle = pendingRemoveDownloadSongTitle.orEmpty()
+        val sizeText = chromahub.rhythm.app.shared.presentation.components.common
+            .formatDownloadFileSize(homeDownloadedSongSizesById[targetId] ?: 0L)
+            .takeIf { it.isNotBlank() }
+            ?.let { " ($it)" }
+            .orEmpty()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                pendingRemoveDownloadSongId = null
+                pendingRemoveDownloadSongTitle = null
+            },
+            title = { Text("Delete downloaded song?") },
+            text = {
+                Text(
+                    if (targetTitle.isNotBlank()) "Remove \"$targetTitle\"$sizeText from offline downloads?"
+                    else "Remove this song$sizeText from offline downloads?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        streamingViewModel.removeDownload(targetId)
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
 
     // Song info bottom sheet
     if (showSongInfoSheet && selectedSongForPlaylist != null) {
@@ -452,7 +499,8 @@ fun HomeScreen(
             isDownloading = homeDownloadingSongIds.contains(songForInfo.id),
             onToggleDownload = if (isStreamingMode && streamingViewModel != null) ({
                 if (homeDownloadedSongIds.contains(songForInfo.id)) {
-                    streamingViewModel.removeDownload(songForInfo.id)
+                    pendingRemoveDownloadSongId = songForInfo.id
+                    pendingRemoveDownloadSongTitle = songForInfo.title
                 } else {
                     val orig = streamingViewModel.allSongs.value.firstOrNull { it.id == songForInfo.id }
                         ?: streamingViewModel.recommendations.value.firstOrNull { it.id == songForInfo.id }
@@ -550,7 +598,8 @@ fun HomeScreen(
             isDownloading = homeDownloadingSongIds.contains(targetSong.id),
             onToggleDownload = if (isStreamingMode && streamingViewModel != null) ({
                 if (homeDownloadedSongIds.contains(targetSong.id)) {
-                    streamingViewModel.removeDownload(targetSong.id)
+                    pendingRemoveDownloadSongId = targetSong.id
+                    pendingRemoveDownloadSongTitle = targetSong.title
                 } else {
                     val orig = streamingViewModel.allSongs.value.firstOrNull { it.id == targetSong.id }
                         ?: streamingViewModel.recommendations.value.firstOrNull { it.id == targetSong.id }
@@ -1087,6 +1136,7 @@ private fun StreamingHomeBody(
     val discoverShowGradient by appSettings.homeDiscoverShowGradient.collectAsState()
     val showRhythmGuardSection by appSettings.streamingHomeShowRhythmGuard.collectAsState()
     val showRhythmStatsSection by appSettings.streamingHomeShowRhythmStats.collectAsState()
+    val rhythmThemesShowHomeBanner by appSettings.rhythmThemesShowHomeBanner.collectAsState()
 
     val rhythmGuardMode by appSettings.rhythmGuardMode.collectAsState()
     val rhythmGuardAge by appSettings.rhythmGuardAge.collectAsState()
@@ -1154,6 +1204,7 @@ private fun StreamingHomeBody(
     val rawArtistsUnfiltered = vm?.followedArtists?.collectAsState()?.value ?: emptyList()
     val rawPlaylists = vm?.savedPlaylists?.collectAsState()?.value ?: emptyList()
     val rawDownloadedSongs = vm?.downloadedSongs?.collectAsState()?.value ?: emptyList()
+    val homeDownloadedSongSizesById = vm?.downloadedSongSizesById?.collectAsState()?.value ?: emptyMap()
     val rawDownloadedAlbums = vm?.downloadedAlbums?.collectAsState()?.value ?: emptyList()
     val rawDownloadedArtists = vm?.downloadedArtists?.collectAsState()?.value ?: emptyList()
     val rawHomeSectionsUnfiltered = vm?.homeSections?.collectAsState()?.value ?: emptyList()
@@ -1484,10 +1535,19 @@ private fun StreamingHomeBody(
             verticalArrangement = Arrangement.spacedBy(sectionSpacing)
         ) {
         val activeStreamingTheme = LocalRhythmDynamicTheme.current
-        if (activeStreamingTheme != null && activeStreamingTheme.isTakeoverActive) {
+        if (activeStreamingTheme != null && activeStreamingTheme.isTakeoverActive && rhythmThemesShowHomeBanner) {
             RhythmHomeMoodBanner(
                 activeTheme = activeStreamingTheme,
-                onTriggerEffect = { RhythmThemeEffectTrigger.triggerPreviewBurst() }
+                onTriggerEffect = { RhythmThemeEffectTrigger.triggerPreviewBurst() },
+                onDismiss = {
+                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                    appSettings.setRhythmThemesShowHomeBanner(false)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.rhythm_themes_home_banner_hidden_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             )
         }
         if (!isEffectivelyOffline && errorMessage != null && !syncProgress.isSyncing && !isLoading) {
@@ -1526,10 +1586,14 @@ private fun StreamingHomeBody(
                                 subtitle = if (homeDownloadingSongIds.isNotEmpty()) {
                                     "${stringResource(R.string.streaming_downloading)} (${homeDownloadingSongIds.size})"
                                 } else {
-                                    context.getString(
+                                    val baseSubtitle = context.getString(
                                         R.string.streaming_home_downloaded_subtitle,
                                         rawDownloadedSongs.size
                                     )
+                                    val totalBytes = rawDownloadedSongs.sumOf { homeDownloadedSongSizesById[it.id] ?: 0L }
+                                    val totalLabel = chromahub.rhythm.app.shared.presentation.components.common
+                                        .formatDownloadFileSize(totalBytes)
+                                    if (totalLabel.isNotBlank()) "$baseSubtitle • $totalLabel" else baseSubtitle
                                 },
                                 viewAllAction = onViewAllDownloads,
                                 onPlayAll = if (rawDownloadedSongs.isNotEmpty()) {
@@ -1572,13 +1636,13 @@ private fun StreamingHomeBody(
                                         widthSizeClass = widthSizeClass,
                                         heightSizeClass = heightSizeClass,
                                         isDownloaded = isDownloaded,
+                                        downloadedFileSizeBytes = homeDownloadedSongSizesById[song.id],
                                         isDownloading = isDownloading,
                                         downloadProgress = homeDownloadProgressById[song.id],
                                         onToggleDownload = vm?.let { streamingVm ->
                                             {
-                                                if (!isDownloading) {
-                                                    if (isDownloaded) streamingVm.removeDownload(song.id)
-                                                    else streamingVm.downloadSong(song)
+                                                if (!isDownloading && !isDownloaded) {
+                                                    streamingVm.downloadSong(song)
                                                 }
                                             }
                                         }
@@ -1851,13 +1915,13 @@ private fun StreamingHomeBody(
                                     widthSizeClass = widthSizeClass,
                                     heightSizeClass = heightSizeClass,
                                     isDownloaded = isDownloaded,
+                                    downloadedFileSizeBytes = homeDownloadedSongSizesById[song.id],
                                     isDownloading = isDownloading,
                                     downloadProgress = homeDownloadProgressById[song.id],
                                     onToggleDownload = vm?.let { streamingVm ->
                                         {
-                                            if (!isDownloading) {
-                                                if (isDownloaded) streamingVm.removeDownload(song.id)
-                                                else streamingVm.downloadSong(song)
+                                            if (!isDownloading && !isDownloaded) {
+                                                streamingVm.downloadSong(song)
                                             }
                                         }
                                     }
@@ -2249,6 +2313,7 @@ private fun ModernScrollableContent(
     onRefresh: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val windowSizeClass = calculateWindowSizeClass(context as android.app.Activity)
     val widthSizeClass = windowSizeClass.widthSizeClass
     val heightSizeClass = windowSizeClass.heightSizeClass
@@ -2265,6 +2330,7 @@ private fun ModernScrollableContent(
     val showRecentlyAdded by appSettings.homeShowRecentlyAdded.collectAsState()
     val showRecommended by appSettings.homeShowRecommended.collectAsState()
     val showListeningStats by appSettings.homeShowListeningStats.collectAsState()
+    val rhythmThemesShowHomeBanner by appSettings.rhythmThemesShowHomeBanner.collectAsState()
     val discoverItemCount by appSettings.homeDiscoverItemCount.collectAsState()
     val recentlyPlayedCount by appSettings.homeRecentlyPlayedCount.collectAsState()
     val artistsCount by appSettings.homeArtistsCount.collectAsState()
@@ -2676,12 +2742,21 @@ private fun ModernScrollableContent(
             else -> false
         }
 
-        if (activeLocalTheme != null && activeLocalTheme.isTakeoverActive) {
+        if (activeLocalTheme != null && activeLocalTheme.isTakeoverActive && rhythmThemesShowHomeBanner) {
             item(key = "rhythm_theme_mood_banner") {
                 Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
                     RhythmHomeMoodBanner(
                         activeTheme = activeLocalTheme,
-                        onTriggerEffect = { RhythmThemeEffectTrigger.triggerPreviewBurst() }
+                        onTriggerEffect = { RhythmThemeEffectTrigger.triggerPreviewBurst() },
+                        onDismiss = {
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                            appSettings.setRhythmThemesShowHomeBanner(false)
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.rhythm_themes_home_banner_hidden_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     )
                 }
             }
@@ -3013,21 +3088,27 @@ private fun ModernSectionTitle(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val screenWidthDp = windowScreenWidthDp()
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val isCompactPhone = screenWidthDp < 360 || fontScale > 1.15f
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.let {
+                    if (isCompactPhone) it.copy(fontSize = 18.sp, lineHeight = 22.sp) else it
+                },
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
 
@@ -3043,59 +3124,104 @@ private fun ModernSectionTitle(
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onPlayAll != null || onShufflePlay != null) {
-                RhythmGroupedButton(
-                    size = RhythmButtonSize.Small,
-                    isFillMaxWidth = false,
-                    modifier = Modifier.widthIn(max = 120.dp)
-                ) {
-                    val playAction = onPlayAll
-                    val shuffleAction = onShufflePlay
-                    if (playAction != null) {
-                        RhythmButtonWeighted(
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                playAction()
-                            },
-                            weight = 1f,
-                            isFirst = true,
-                            isLast = shuffleAction == null,
-                            text = context.getString(R.string.action_play)
-                        )
-                    }
+        if (onPlayAll != null || onShufflePlay != null || viewAllAction != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactPhone) 4.dp else 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onPlayAll != null || onShufflePlay != null) {
+                    if (isCompactPhone) {
+                        onPlayAll?.let { playAction ->
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    playAction()
+                                },
+                                modifier = Modifier.size(34.dp),
+                                colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = RhythmIcons.Play,
+                                    contentDescription = context.getString(R.string.action_play),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        onShufflePlay?.let { shuffleAction ->
+                            androidx.compose.material3.FilledTonalIconButton(
+                                onClick = {
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                    shuffleAction()
+                                },
+                                modifier = Modifier.size(34.dp),
+                                colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = RhythmIcons.Shuffle,
+                                    contentDescription = context.getString(R.string.cd_shuffle),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        RhythmGroupedButton(
+                            size = RhythmButtonSize.Small,
+                            isFillMaxWidth = false,
+                            modifier = Modifier.widthIn(max = 108.dp)
+                        ) {
+                            val playAction = onPlayAll
+                            val shuffleAction = onShufflePlay
+                            if (playAction != null) {
+                                RhythmButtonWeighted(
+                                    onClick = {
+                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                        playAction()
+                                    },
+                                    weight = 1f,
+                                    isFirst = true,
+                                    isLast = shuffleAction == null,
+                                    text = context.getString(R.string.action_play)
+                                )
+                            }
 
-                    if (shuffleAction != null) {
-                        RhythmButtonWeighted(
-                            onClick = {
-                                HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
-                                shuffleAction()
-                            },
-                            weight = 1f,
-                            isFirst = playAction == null,
-                            isLast = true,
-                            icon = RhythmIcons.Shuffle,
-                            text = if (playAction == null) context.getString(R.string.cd_shuffle) else null
-                        )
+                            if (shuffleAction != null) {
+                                RhythmButtonWeighted(
+                                    onClick = {
+                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
+                                        shuffleAction()
+                                    },
+                                    weight = 1f,
+                                    isFirst = playAction == null,
+                                    isLast = true,
+                                    icon = RhythmIcons.Shuffle,
+                                    text = if (playAction == null) context.getString(R.string.cd_shuffle) else null
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            viewAllAction?.let { action ->
-                IconButton(
-                    onClick = {
-                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
-                        action()
+                viewAllAction?.let { action ->
+                    IconButton(
+                        onClick = {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                            action()
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("arrow_forward", filled = true),
+                            contentDescription = context.getString(R.string.ui_view_all),
+                            tint = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color(0xFF141414),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbolIcon("arrow_forward", filled = true),
-                        contentDescription = context.getString(R.string.ui_view_all),
-                        tint = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color(0xFF141414)
-                    )
                 }
             }
         }
@@ -4293,6 +4419,7 @@ private fun ModernStreamingSongCard(
     widthSizeClass: WindowWidthSizeClass = WindowWidthSizeClass.Compact,
     heightSizeClass: WindowHeightSizeClass = WindowHeightSizeClass.Medium,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     downloadProgress: Float? = null,
     onToggleDownload: (() -> Unit)? = null
@@ -4300,10 +4427,11 @@ private fun ModernStreamingSongCard(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
+    val screenW = windowScreenWidthDp()
     val (cardWidth, cardHeight) = when (widthSizeClass) {
         WindowWidthSizeClass.Compact -> when (heightSizeClass) {
-            WindowHeightSizeClass.Compact -> 240.dp to 74.dp
-            else -> 260.dp to 80.dp
+            WindowHeightSizeClass.Compact -> ((screenW - 56).coerceIn(210, 240)).dp to 74.dp
+            else -> ((screenW - 56).coerceIn(220, 260)).dp to 80.dp
         }
         else -> 280.dp to 86.dp
     }
@@ -4369,9 +4497,15 @@ private fun ModernStreamingSongCard(
                     val cleanArtist = song.artist.takeIf {
                         chromahub.rhythm.app.features.streaming.data.provider.LosslessTrackMatcher.isMeaningfulArtist(it)
                     }.orEmpty()
+                    val sizeLabel = if (isDownloaded && downloadedFileSizeBytes != null && downloadedFileSizeBytes > 0L) {
+                        chromahub.rhythm.app.shared.presentation.components.common
+                            .formatDownloadFileSize(downloadedFileSizeBytes)
+                    } else ""
                     val subtitleText = when {
                         isDownloading && cleanArtist.isNotBlank() -> pctPrefix + cleanArtist
                         isDownloading -> pctPrefix.trimEnd(' ', '•')
+                        cleanArtist.isNotBlank() && sizeLabel.isNotBlank() -> "$cleanArtist • $sizeLabel"
+                        sizeLabel.isNotBlank() -> sizeLabel
                         else -> cleanArtist
                     }
                     if (subtitleText.isNotBlank()) {
@@ -4388,7 +4522,17 @@ private fun ModernStreamingSongCard(
                 if (isDownloading || isDownloaded) {
                     IconButton(
                         onClick = {
-                            if (isDownloading || onToggleDownload == null) return@IconButton
+                            if (isDownloading) return@IconButton
+                            if (isDownloaded) {
+                                HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Downloaded — tap and hold song for options",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                                return@IconButton
+                            }
+                            if (onToggleDownload == null) return@IconButton
                             HapticUtils.performHapticFeedback(context, haptic, HapticType.HEAVY)
                             onToggleDownload()
                         },

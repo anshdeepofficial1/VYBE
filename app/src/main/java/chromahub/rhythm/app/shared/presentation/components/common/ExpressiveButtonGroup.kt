@@ -34,8 +34,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import chromahub.rhythm.app.util.windowScreenWidthDp
 
 /**
  * Expressive button group component with smooth animations and pill-shaped selection.
@@ -68,6 +71,7 @@ fun ExpressiveButtonGroup(
     showCheckIcon: Boolean = true,
     enabled: Boolean = true
 ) {
+    val isCompactWidth = windowScreenWidthDp() < 360 || items.size >= 3
     Row(
         modifier = modifier
             .clip(CircleShape)
@@ -103,7 +107,8 @@ fun ExpressiveButtonGroup(
                     .height(buttonHeight)
                     .clip(shape)
                     .background(buttonColor)
-                    .clickable(enabled = enabled) { onItemClick(index) },
+                    .clickable(enabled = enabled) { onItemClick(index) }
+                    .padding(horizontal = if (isCompactWidth) 6.dp else 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -115,17 +120,22 @@ fun ExpressiveButtonGroup(
                             imageVector = RhythmIcons.Check,
                             contentDescription = null,
                             modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(18.dp),
+                                .padding(end = if (isCompactWidth) 4.dp else 6.dp)
+                                .size(if (isCompactWidth) 15.dp else 18.dp),
                             tint = contentColor.copy(alpha = checkIconAlpha)
                         )
                     }
                     
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.let {
+                            if (isCompactWidth) it.copy(fontSize = 12.sp) else it
+                        },
                         color = contentColor,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

@@ -238,10 +238,57 @@ fun UniversalSearchScreen(
     val isStreamingLoading by streamingViewModel.isLoading.collectAsState()
     val streamingLikedSongs by streamingViewModel.likedSongs.collectAsState()
     val streamingDownloadedSongs by streamingViewModel.downloadedSongs.collectAsState()
+    val streamingDownloadedSongSizesById by streamingViewModel.downloadedSongSizesById.collectAsState()
     val streamingDownloadingSongIds by streamingViewModel.downloadingSongIds.collectAsState()
     val streamingDownloadProgressById by streamingViewModel.downloadProgressById.collectAsState()
     val streamingDownloadedSongIds = remember(streamingDownloadedSongs) {
         streamingDownloadedSongs.map { it.id }.toSet()
+    }
+    var pendingRemoveDownloadSongId by remember { mutableStateOf<String?>(null) }
+    var pendingRemoveDownloadSongTitle by remember { mutableStateOf<String?>(null) }
+
+    if (pendingRemoveDownloadSongId != null) {
+        val targetId = pendingRemoveDownloadSongId!!
+        val targetTitle = pendingRemoveDownloadSongTitle.orEmpty()
+        val sizeText = chromahub.rhythm.app.shared.presentation.components.common
+            .formatDownloadFileSize(streamingDownloadedSongSizesById[targetId] ?: 0L)
+            .takeIf { it.isNotBlank() }
+            ?.let { " ($it)" }
+            .orEmpty()
+        AlertDialog(
+            onDismissRequest = {
+                pendingRemoveDownloadSongId = null
+                pendingRemoveDownloadSongTitle = null
+            },
+            title = { Text("Delete downloaded song?") },
+            text = {
+                Text(
+                    if (targetTitle.isNotBlank()) "Remove \"$targetTitle\"$sizeText from offline downloads?"
+                    else "Remove this song$sizeText from offline downloads?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        streamingViewModel.removeDownload(targetId)
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingRemoveDownloadSongId = null
+                        pendingRemoveDownloadSongTitle = null
+                    }
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
     val topCharts by streamingViewModel.topCharts.collectAsState()
     val recommendations by streamingViewModel.recommendations.collectAsState()
@@ -654,6 +701,7 @@ fun UniversalSearchScreen(
                                     EchoMusicTrendingChartsSection(
                                         charts = chartList,
                                         downloadedIds = streamingDownloadedIdSet,
+                                        downloadedSongSizesById = streamingDownloadedSongSizesById,
                                         downloadingIds = streamingDownloadingSongIds,
                                         onSongClick = { song ->
                                             handleAction("STREAMING") { onStreamingSongClick(song) }
@@ -672,6 +720,10 @@ fun UniversalSearchScreen(
                                             handleAction("STREAMING") {
                                                 streamingViewModel.downloadSong(song)
                                             }
+                                        },
+                                        onMoreClick = { song ->
+                                            selectedSongForOptions = song
+                                            showSongOptionsSheet = true
                                         }
                                     )
                                 }
@@ -876,6 +928,7 @@ fun UniversalSearchScreen(
                                 EchoMusicTrendingChartsSection(
                                     charts = chartList,
                                     downloadedIds = streamingDownloadedIdSet,
+                                    downloadedSongSizesById = streamingDownloadedSongSizesById,
                                     downloadingIds = streamingDownloadingSongIds,
                                     onSongClick = { song ->
                                         handleAction("STREAMING") { onStreamingSongClick(song) }
@@ -894,6 +947,10 @@ fun UniversalSearchScreen(
                                         handleAction("STREAMING") {
                                             streamingViewModel.downloadSong(song)
                                         }
+                                    },
+                                    onMoreClick = { song ->
+                                        selectedSongForOptions = song
+                                        showSongOptionsSheet = true
                                     }
                                 )
                             }
@@ -1103,13 +1160,12 @@ fun UniversalSearchScreen(
                                                         artworkUri = item.artworkUri,
                                                         mode = item.mode,
                                                         isDownloaded = streamingItem != null && streamingDownloadedSongIds.contains(streamingItem.id),
+                                                        downloadedFileSizeBytes = streamingItem?.let { streamingDownloadedSongSizesById[it.id] },
                                                         isDownloading = streamingItem != null && streamingDownloadingSongIds.contains(streamingItem.id),
                                                         downloadProgress = if (streamingItem != null) streamingDownloadProgressById[streamingItem.id] else null,
                                                         onToggleDownload = streamingItem?.let { target ->
                                                             {
-                                                                if (streamingDownloadedSongIds.contains(target.id)) {
-                                                                    streamingViewModel.removeDownload(target.id)
-                                                                } else {
+                                                                if (!streamingDownloadedSongIds.contains(target.id)) {
                                                                     streamingViewModel.downloadSong(target)
                                                                 }
                                                             }
@@ -1364,13 +1420,12 @@ fun UniversalSearchScreen(
                                                     artworkUri = item.artworkUri,
                                                     mode = item.mode,
                                                     isDownloaded = streamingItem != null && streamingDownloadedSongIds.contains(streamingItem.id),
+                                                    downloadedFileSizeBytes = streamingItem?.let { streamingDownloadedSongSizesById[it.id] },
                                                     isDownloading = streamingItem != null && streamingDownloadingSongIds.contains(streamingItem.id),
                                                     downloadProgress = if (streamingItem != null) streamingDownloadProgressById[streamingItem.id] else null,
                                                     onToggleDownload = streamingItem?.let { target ->
                                                         {
-                                                            if (streamingDownloadedSongIds.contains(target.id)) {
-                                                                streamingViewModel.removeDownload(target.id)
-                                                            } else {
+                                                            if (!streamingDownloadedSongIds.contains(target.id)) {
                                                                 streamingViewModel.downloadSong(target)
                                                             }
                                                         }
@@ -1879,12 +1934,11 @@ fun UniversalSearchScreen(
                 localSongs = matchedLocalSongs,
                 streamingSongs = matchedStreamingSongs,
                 downloadedSongIds = streamingDownloadedSongIds,
+                downloadedSongSizesById = streamingDownloadedSongSizesById,
                 downloadingSongIds = streamingDownloadingSongIds,
                 downloadProgressById = streamingDownloadProgressById,
                 onToggleDownload = { song ->
-                    if (streamingDownloadedSongIds.contains(song.id)) {
-                        streamingViewModel.removeDownload(song.id)
-                    } else {
+                    if (!streamingDownloadedSongIds.contains(song.id)) {
                         streamingViewModel.downloadSong(song)
                     }
                 },
@@ -2070,7 +2124,8 @@ fun UniversalSearchScreen(
                 isDownloading = !isLocal && streamingSong != null && streamingDownloadingSongIds.contains(streamingSong.id),
                 onToggleDownload = if (!isLocal && streamingSong != null) ({
                     if (streamingDownloadedSongIds.contains(streamingSong.id)) {
-                        streamingViewModel.removeDownload(streamingSong.id)
+                        pendingRemoveDownloadSongId = streamingSong.id
+                        pendingRemoveDownloadSongTitle = streamingSong.title
                     } else {
                         streamingViewModel.downloadSong(streamingSong)
                     }
@@ -2340,16 +2395,24 @@ fun UniversalSearchSongItem(
     index: Int = 0,
     totalCount: Int = 1,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     downloadProgress: Float? = null,
     onToggleDownload: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val downloadBusy = isDownloading || (downloadProgress != null && !isDownloaded)
+    val sizeSuffix = if (isDownloaded && downloadedFileSizeBytes != null && downloadedFileSizeBytes > 0L) {
+        chromahub.rhythm.app.shared.presentation.components.common
+            .formatDownloadFileSize(downloadedFileSizeBytes)
+            .takeIf { it.isNotBlank() }
+            ?.let { " • $it" }
+            .orEmpty()
+    } else ""
     val effectiveSubtitle = if (downloadBusy && downloadProgress != null && downloadProgress >= 0f) {
         "${(downloadProgress * 100f).toInt().coerceIn(0, 99)}% • $subtitle"
     } else {
-        subtitle
+        subtitle + sizeSuffix
     }
     Card(
         onClick = {
@@ -2446,6 +2509,16 @@ fun UniversalSearchSongItem(
             if (mode == "STREAMING" && onToggleDownload != null) {
                 IconButton(
                     onClick = {
+                        if (downloadBusy) return@IconButton
+                        if (isDownloaded) {
+                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                            android.widget.Toast.makeText(
+                                context,
+                                "Downloaded — tap and hold song in Library to delete",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                            return@IconButton
+                        }
                         HapticUtils.performHapticFeedback(context, haptics, HapticType.MEDIUM)
                         onToggleDownload()
                     },
@@ -2641,6 +2714,7 @@ fun UniversalAllSongsPage(
     onStreamingSongClick: (StreamingSong) -> Unit,
     haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
     downloadedSongIds: Set<String> = emptySet(),
+    downloadedSongSizesById: Map<String, Long> = emptyMap(),
     downloadingSongIds: Set<String> = emptySet(),
     downloadProgressById: Map<String, Float> = emptyMap(),
     onToggleDownload: ((StreamingSong) -> Unit)? = null
@@ -2692,6 +2766,7 @@ fun UniversalAllSongsPage(
                     artworkUri = artworkUri,
                     mode = item.second,
                     isDownloaded = streamingTarget != null && downloadedSongIds.contains(streamingTarget.id),
+                    downloadedFileSizeBytes = streamingTarget?.let { downloadedSongSizesById[it.id] },
                     isDownloading = streamingTarget != null && downloadingSongIds.contains(streamingTarget.id),
                     downloadProgress = if (streamingTarget != null) downloadProgressById[streamingTarget.id] else null,
                     onToggleDownload = if (streamingTarget != null && onToggleDownload != null) ({
@@ -3251,6 +3326,9 @@ private fun TrendingChipsRow(
                     text = tag,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
@@ -3262,34 +3340,97 @@ private fun TrendingChipsRow(
 private fun EchoMusicTrendingChartsSection(
     charts: List<StreamingSong>,
     downloadedIds: Set<String> = emptySet(),
+    downloadedSongSizesById: Map<String, Long> = emptyMap(),
     downloadingIds: Set<String> = emptySet(),
     onSongClick: (StreamingSong) -> Unit,
     onPlayAll: (() -> Unit)? = null,
     onShuffleAll: (() -> Unit)? = null,
     onDownloadClick: ((StreamingSong) -> Unit)? = null,
+    onMoreClick: ((StreamingSong) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (charts.isEmpty()) return
+    val context = LocalContext.current
+    val isCompactPhone = windowScreenWidthDp() < 360 || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
+    val rankedCharts = remember(charts) { charts.take(10) }
+
+    fun buildMetaText(song: StreamingSong): String = buildString {
+        append(song.artist.ifBlank { "Artist" })
+        if (song.duration > 0L) {
+            append(" • ")
+            append(formatDuration(song.duration))
+        }
+        val sizeText = if (song.id in downloadedIds) {
+            downloadedSongSizesById[song.id]?.let {
+                chromahub.rhythm.app.shared.presentation.components.common.formatDownloadFileSize(it)
+            }.orEmpty()
+        } else ""
+        if (sizeText.isNotBlank()) {
+            append(" • ")
+            append(sizeText)
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Top Trending Audio",
+                        style = MaterialTheme.typography.titleMedium.let {
+                            if (isCompactPhone) it.copy(fontSize = 15.sp) else it
+                        },
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Text(
+                                text = "LIVE",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "Top Trending Audio",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Live ranked charts • updated continuously",
+                    text = "Top ${rankedCharts.size} ranked charts • tap any track or menu",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (onPlayAll != null || onShuffleAll != null) {
@@ -3298,23 +3439,42 @@ private fun EchoMusicTrendingChartsSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     onPlayAll?.let { action ->
-                        FilledTonalButton(
-                            onClick = action,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = RhythmIcons.Play,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Play",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                        if (isCompactPhone) {
+                            FilledTonalIconButton(
+                                onClick = action,
+                                modifier = Modifier.size(34.dp),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = RhythmIcons.Play,
+                                    contentDescription = "Play all",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        } else {
+                            FilledTonalButton(
+                                onClick = action,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = RhythmIcons.Play,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Play",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                     onShuffleAll?.let { action ->
@@ -3335,146 +3495,320 @@ private fun EchoMusicTrendingChartsSection(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Card(
-            shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        // Featured #1 Spotlight Card
+        val topSong = rankedCharts.first()
+        val topIsDownloaded = topSong.id in downloadedIds
+        val topIsDownloading = topSong.id in downloadingIds
+        Surface(
+            onClick = { onSongClick(topSong) },
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFFFFD54F).copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                        Color.Transparent
+                    )
+                )
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFFFFD54F).copy(alpha = 0.12f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
             ) {
-                charts.take(10).forEachIndexed { index, song ->
-                    val rank = index + 1
-                    val badgeContainerColor = when (rank) {
-                        1 -> Color(0xFFFFD54F).copy(alpha = 0.24f)
-                        2 -> Color(0xFFB0BEC5).copy(alpha = 0.22f)
-                        3 -> Color(0xFFD7A86E).copy(alpha = 0.22f)
-                        else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
-                    }
-                    val badgeTextColor = when (rank) {
-                        1 -> Color(0xFFFFC107)
-                        2 -> Color(0xFFCFD8DC)
-                        3 -> Color(0xFFD4884A)
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    val metaText = buildString {
-                        append(song.artist.ifBlank { "Artist" })
-                        if (song.duration > 0L) {
-                            append(" • ")
-                            append(formatDuration(song.duration))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(contentAlignment = Alignment.TopStart) {
+                        M3ImageUtils.TrackImage(
+                            imageUrl = topSong.artworkUri,
+                            trackName = topSong.title,
+                            modifier = Modifier.size(if (isCompactPhone) 54.dp else 62.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            applyExpressiveShape = false
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFFC107),
+                            modifier = Modifier.padding(3.dp)
+                        ) {
+                            Text(
+                                text = "#1",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF1A1400),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
                         }
                     }
-                    val isDownloaded = song.id in downloadedIds
-                    val isDownloading = song.id in downloadingIds
 
-                    Surface(
-                        onClick = { onSongClick(song) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (rank <= 3) {
-                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
-                        } else {
-                            Color.Transparent
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "CHART LEADER",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                letterSpacing = 0.8.sp
+                            ),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFFFC107),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = topSong.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildMetaText(topSong),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (onDownloadClick != null) {
+                        IconButton(
+                            onClick = {
+                                if (topIsDownloading) return@IconButton
+                                if (topIsDownloaded) {
+                                    Toast.makeText(
+                                        context,
+                                        "Downloaded — tap and hold song in Library to delete",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    return@IconButton
+                                }
+                                onDownloadClick(topSong)
+                            },
+                            modifier = Modifier.size(32.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = badgeContainerColor,
-                                modifier = Modifier.width(34.dp).height(28.dp)
+                            when {
+                                topIsDownloading -> CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                topIsDownloaded -> Icon(
+                                    imageVector = RhythmIcons.CheckCircle,
+                                    contentDescription = "Downloaded",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                else -> Icon(
+                                    imageVector = RhythmIcons.Download,
+                                    contentDescription = "Download",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (onMoreClick != null) {
+                        IconButton(
+                            onClick = { onMoreClick(topSong) },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbolIcon("more_vert"),
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    FilledIconButton(
+                        onClick = { onSongClick(topSong) },
+                        modifier = Modifier.size(38.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = RhythmIcons.Play,
+                            contentDescription = "Play",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        val runnerUps = rankedCharts.drop(1)
+        if (runnerUps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    runnerUps.forEachIndexed { idx, song ->
+                        val rank = idx + 2
+                        val badgeContainerColor = when (rank) {
+                            2 -> Color(0xFFB0BEC5).copy(alpha = 0.24f)
+                            3 -> Color(0xFFD7A86E).copy(alpha = 0.24f)
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+                        }
+                        val badgeTextColor = when (rank) {
+                            2 -> Color(0xFFCFD8DC)
+                            3 -> Color(0xFFD4884A)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val isDownloaded = song.id in downloadedIds
+                        val isDownloading = song.id in downloadingIds
+
+                        Surface(
+                            onClick = { onSongClick(song) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Surface(
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = badgeContainerColor,
+                                    modifier = Modifier.width(30.dp).height(26.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (rank < 10) "0$rank" else "$rank",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = badgeTextColor,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(10.dp))
+
+                                M3ImageUtils.TrackImage(
+                                    imageUrl = song.artworkUri,
+                                    trackName = song.title,
+                                    modifier = Modifier.size(if (isCompactPhone) 44.dp else 48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    applyExpressiveShape = false
+                                )
+
+                                Spacer(modifier = Modifier.width(10.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (rank < 10) "0$rank" else "$rank",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = badgeTextColor
+                                        text = song.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = buildMetaText(song),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                            }
 
-                            Spacer(modifier = Modifier.width(10.dp))
+                                if (onDownloadClick != null) {
+                                    IconButton(
+                                        onClick = {
+                                            if (isDownloading) return@IconButton
+                                            if (isDownloaded) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Downloaded — tap and hold song in Library to delete",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                return@IconButton
+                                            }
+                                            onDownloadClick(song)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        when {
+                                            isDownloading -> CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            isDownloaded -> Icon(
+                                                imageVector = RhythmIcons.CheckCircle,
+                                                contentDescription = "Downloaded",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            else -> Icon(
+                                                imageVector = RhythmIcons.Download,
+                                                contentDescription = "Download",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
 
-                            M3ImageUtils.TrackImage(
-                                imageUrl = song.artworkUri,
-                                trackName = song.title,
-                                modifier = Modifier.size(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                applyExpressiveShape = false
-                            )
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = song.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = metaText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (onDownloadClick != null) {
-                                IconButton(
-                                    onClick = { onDownloadClick(song) },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    when {
-                                        isDownloading -> CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                        isDownloaded -> Icon(
-                                            imageVector = RhythmIcons.CheckCircle,
-                                            contentDescription = "Downloaded",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        else -> Icon(
-                                            imageVector = RhythmIcons.Download,
-                                            contentDescription = "Download",
+                                if (onMoreClick != null) {
+                                    IconButton(
+                                        onClick = { onMoreClick(song) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = MaterialSymbolIcon("more_vert"),
+                                            contentDescription = "More options",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            FilledTonalIconButton(
-                                onClick = { onSongClick(song) },
-                                modifier = Modifier.size(34.dp),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = RhythmIcons.Play,
-                                    contentDescription = "Play",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                        if (idx < runnerUps.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 52.dp, end = 8.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                            )
                         }
                     }
                 }
@@ -3505,12 +3839,17 @@ private fun RecommendedForYouSection(
                     text = "Recommended for You",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "Tailored tracks for your taste",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             onPlayAll?.let { action ->
@@ -3529,7 +3868,9 @@ private fun RecommendedForYouSection(
                     Text(
                         text = "Play all",
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

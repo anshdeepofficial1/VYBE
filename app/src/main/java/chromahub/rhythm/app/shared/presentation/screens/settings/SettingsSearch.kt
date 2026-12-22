@@ -273,7 +273,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "rhythm_themes",
             title = context.getString(R.string.search_index_rhythm_themes_title),
             description = context.getString(R.string.search_index_rhythm_themes_desc),
-            keywords = listOf("rhythm themes", "doom", "winter", "christmas", "new year", "seasonal", "festive", "dynamic theme"),
+            keywords = listOf("vybe themes", "rhythm themes", "doom", "batman", "gotham", "spider", "dune", "pandora", "galactic", "harry potter", "hogwarts", "wizarding", "winter", "christmas", "new year", "seasonal", "festive", "dynamic theme"),
             icon = MaterialSymbolIcon("auto_awesome"),
             route = SettingsRoutes.RHYTHM_THEMES,
             parentScreen = context.getString(R.string.settings_theme_customization),
@@ -298,6 +298,16 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             route = SettingsRoutes.RHYTHM_THEMES,
             parentScreen = context.getString(R.string.exp_section_rhythm_themes),
             settingKey = "rhythm_themes_effects_enabled"
+        ))
+        add(SearchableSettingItem(
+            id = "rhythm_themes_show_home_banner",
+            title = context.getString(R.string.search_index_rhythm_themes_home_banner_title),
+            description = context.getString(R.string.search_index_rhythm_themes_home_banner_desc),
+            keywords = listOf("vybe themes", "theme banner", "home banner", "hide theme", "dates", "schedule", "remove banner"),
+            icon = MaterialSymbolIcon("view_agenda"),
+            route = SettingsRoutes.RHYTHM_THEMES,
+            parentScreen = context.getString(R.string.exp_section_rhythm_themes),
+            settingKey = "rhythm_themes_show_home_banner"
         ))
         
         // Navigation & Interaction Section
@@ -692,7 +702,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "playlists",
             title = context.getString(R.string.settings_playlists_title),
             description = context.getString(R.string.settings_playlists_desc),
-            keywords = listOf("playlist", "m3u", "import", "export", "manage", "collection"),
+            keywords = listOf("playlist", "spotify", "m3u", "import", "export", "manage", "collection"),
             icon = MaterialSymbolIcon("playlist_add_check_circle"),
             route = SettingsRoutes.PLAYLISTS,
             parentScreen = context.getString(R.string.settings_section_library_content)
@@ -795,10 +805,20 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             parentScreen = context.getString(R.string.settings_playlists_title)
         ))
         add(SearchableSettingItem(
+            id = "playlists_import_spotify",
+            title = context.getString(R.string.settings_import_spotify_playlist),
+            description = context.getString(R.string.settings_import_spotify_playlist_desc),
+            keywords = listOf("spotify", "import spotify", "spotify playlist", "playlist import", "transfer", "link", "url", "playlist", "import"),
+            icon = MaterialSymbolIcon("library_music"),
+            route = SettingsRoutes.PLAYLISTS,
+            parentScreen = context.getString(R.string.settings_playlists_title),
+            settingKey = "import_spotify_playlist"
+        ))
+        add(SearchableSettingItem(
             id = "playlists_import",
             title = context.getString(R.string.settings_import_playlists),
             description = context.getString(R.string.settings_import_playlists_desc),
-            keywords = listOf("playlist", "import", "m3u", "load", "restore"),
+            keywords = listOf("playlist", "spotify", "import", "m3u", "load", "restore"),
             icon = MaterialSymbolIcon("download"),
             route = SettingsRoutes.PLAYLISTS,
             parentScreen = context.getString(R.string.settings_playlists_title)

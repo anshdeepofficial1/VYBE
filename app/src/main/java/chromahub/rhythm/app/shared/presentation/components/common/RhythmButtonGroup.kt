@@ -450,6 +450,7 @@ fun RowScope.RhythmButtonWeighted(
                             },
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

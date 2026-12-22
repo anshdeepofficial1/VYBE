@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import chromahub.rhythm.app.util.windowScreenWidthDp
 
 /**
  * Stock Android / Pixel Settings Badge Palette with uniform luminous colors across light & dark themes.
@@ -411,6 +412,7 @@ private fun Material3SettingsItemRow(
         label = "icon_color"
     )
 
+    val isCompactWidth = windowScreenWidthDp() < 360
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,7 +426,7 @@ private fun Material3SettingsItemRow(
                 indication = null,
                 onClick = { item.onClick?.invoke() }
             )
-            .padding(horizontal = 21.dp, vertical = 16.dp),
+            .padding(horizontal = if (isCompactWidth) 16.dp else 21.dp, vertical = if (isCompactWidth) 14.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Icon with circle background or custom leadingContent

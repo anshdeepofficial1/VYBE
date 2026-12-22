@@ -145,6 +145,7 @@ fun ArtistDetailScreen(
     albumsOverride: List<Album>? = null,
     isContentLoadingOverride: Boolean? = null,
     streamingDownloadedSongIds: Set<String> = emptySet(),
+    streamingDownloadedSongSizesById: Map<String, Long> = emptyMap(),
     streamingDownloadingSongIds: Set<String> = emptySet(),
     onToggleSongDownload: ((Song) -> Unit)? = null,
     isArtistBlocked: Boolean = false,
@@ -728,6 +729,7 @@ fun ArtistDetailScreen(
                                             isPlaying = isPlaying,
                                             useHoursFormat = useHoursFormat,
                                             isDownloaded = streamingDownloadedSongIds.contains(song.id),
+                                            downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                             isDownloading = streamingDownloadingSongIds.contains(song.id),
                                             onToggleDownload = if (onToggleSongDownload != null) ({ onToggleSongDownload(song) }) else null,
                                             playCount = songPlayCounts[song.id] ?: 0,
@@ -1148,6 +1150,7 @@ fun ArtistDetailScreen(
                                             isPlaying = isPlaying,
                                             useHoursFormat = useHoursFormat,
                                             isDownloaded = streamingDownloadedSongIds.contains(song.id),
+                                            downloadedFileSizeBytes = streamingDownloadedSongSizesById[song.id],
                                             isDownloading = streamingDownloadingSongIds.contains(song.id),
                                             onToggleDownload = if (onToggleSongDownload != null) ({ onToggleSongDownload(song) }) else null,
                                             playCount = songPlayCounts[song.id] ?: 0,
@@ -1668,6 +1671,7 @@ private fun ArtistSongItem(
     isPlaying: Boolean,
     useHoursFormat: Boolean,
     isDownloaded: Boolean = false,
+    downloadedFileSizeBytes: Long? = null,
     isDownloading: Boolean = false,
     onToggleDownload: (() -> Unit)? = null,
     playCount: Int = 0,
@@ -1819,6 +1823,18 @@ private fun ArtistSongItem(
                                 .padding(start = 6.dp)
                                 .size(15.dp)
                         )
+                        val sizeText = downloadedFileSizeBytes?.let {
+                            chromahub.rhythm.app.shared.presentation.components.common.formatDownloadFileSize(it)
+                        }.orEmpty()
+                        if (sizeText.isNotBlank()) {
+                            Text(
+                                text = sizeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isCurrentSong) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
                     }
                 }
             }

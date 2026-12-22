@@ -1527,9 +1527,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        try {
-            chromahub.rhythm.app.util.VybeLauncherIconManager.flushPendingLauncherIconSync(applicationContext)
-        } catch (_: Exception) {}
+        if (!isChangingConfigurations) {
+            try {
+                chromahub.rhythm.app.util.VybeLauncherIconManager.flushPendingLauncherIconSync(applicationContext)
+            } catch (_: Exception) {}
+        }
         try {
             unregisterReceiver(audioRoutingReceiver)
         } catch (_: Exception) {}
