@@ -3141,7 +3141,7 @@
     <string name="vybe_ai_romanize_switch_title">AI Lyrics Script Conversion</string>
     <string name="vybe_ai_romanize_switch_desc">Enable Hinglish, Phonetic Latin, Dual-Line, or English meaning conversion inside lyrics screens</string>
     <string name="vybe_ai_listening_recap_title">AI Listening Insight</string>
-    <string name="vybe_ai_listening_recap_desc">Echo Brain-style persona summary &amp; next genre ideas from your on-device play stats</string>
+    <string name="vybe_ai_listening_recap_desc">Personal listening persona summary &amp; next genre ideas from your on-device play stats</string>
     <string name="vybe_ai_smart_eq_title">AI Smart EQ Advisor</string>
     <string name="vybe_ai_smart_eq_desc">Get custom 10-band EQ dB tuning advice for your headphones, genre, and bass taste</string>
     <string name="vybe_ai_clear_cache_title">Clear AI Cache</string>
