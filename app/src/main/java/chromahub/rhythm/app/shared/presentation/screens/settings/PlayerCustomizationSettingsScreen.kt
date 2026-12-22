@@ -197,6 +197,8 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
     val playerAccentBackgroundEnabled by appSettings.playerAccentBackgroundEnabled.collectAsState()
     val playerMergeControlsToBottom by appSettings.playerMergeControlsToBottom.collectAsState()
     val playerGlassIntensity by appSettings.playerGlassIntensity.collectAsState()
+    val showLyrics by appSettings.showLyrics.collectAsState()
+    val showPlayerInlineLyricTicker by appSettings.showPlayerInlineLyricTicker.collectAsState()
 
     // Progress bar settings
     val playerProgressStyle by appSettings.playerProgressStyle.collectAsState()
@@ -380,6 +382,20 @@ fun PlayerCustomizationSettingsScreen(onBackClick: () -> Unit) {
                                 toggleState = expressiveQualityBadgeAlwaysVisible,
                                 onToggleChange = { appSettings.setExpressiveQualityBadgeAlwaysVisible(it) },
                                 enabled = playerShowAudioQualityBadges
+                            )
+                        ),
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = haptics,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("subtitles", filled = true),
+                                title = stringResource(R.string.lyrics_settings_inline_ticker_title),
+                                description = stringResource(R.string.lyrics_settings_inline_ticker_desc),
+                                toggleState = showLyrics && showPlayerInlineLyricTicker,
+                                onToggleChange = { enabled ->
+                                    if (enabled && !showLyrics) appSettings.setShowLyrics(true)
+                                    appSettings.setShowPlayerInlineLyricTicker(enabled)
+                                }
                             )
                         )
                     ),

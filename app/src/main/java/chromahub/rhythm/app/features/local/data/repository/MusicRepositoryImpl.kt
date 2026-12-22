@@ -4703,6 +4703,20 @@ class MusicRepository(context: Context) {
             } else null
         }
 
+        val fetchNetEase: suspend () -> LyricsData? = {
+            chromahub.rhythm.app.infrastructure.network.EchoLyricsProviders.fetchNetEaseLyrics(
+                artist = cleanArtist,
+                title = cleanTitle,
+                durationMs = durationMs
+            ) ?: if (primaryArtist != cleanArtist || simplifiedTitle != cleanTitle) {
+                chromahub.rhythm.app.infrastructure.network.EchoLyricsProviders.fetchNetEaseLyrics(
+                    artist = primaryArtist,
+                    title = simplifiedTitle,
+                    durationMs = durationMs
+                )
+            } else null
+        }
+
         // Try Better Lyrics first (high quality syllable/TTML synced lyrics)
         val fetchBetterLyrics = suspend {
             if (NetworkClient.isBetterLyricsApiEnabled() && betterLyricsApiService != null) {
@@ -4737,9 +4751,9 @@ class MusicRepository(context: Context) {
         val fetchLyrically = suspend {
             if (NetworkClient.isLyricallyApiEnabled() && rhythmLyricsApiService != null) {
                 try {
-                    fetchSourceLyrics("APPLE_MUSIC", artist, title, cleanArtist, cleanTitle, preferWordByWord = true)
+                    fetchSourceLyrics("APPLE_MUSIC", artist, title, cleanArtist, cleanTitle, preferWordByWord = true, durationMs = durationMs)
                         ?: if (primaryArtist != cleanArtist || simplifiedTitle != cleanTitle) {
-                            fetchSourceLyrics("APPLE_MUSIC", primaryArtist, simplifiedTitle, primaryArtist, simplifiedTitle, preferWordByWord = true)
+                            fetchSourceLyrics("APPLE_MUSIC", primaryArtist, simplifiedTitle, primaryArtist, simplifiedTitle, preferWordByWord = true, durationMs = durationMs)
                         } else null
                 } catch (e: Exception) {
                     Log.e(TAG, "Lyrically API fetch failed: ${e.message}", e)
@@ -4772,7 +4786,11 @@ class MusicRepository(context: Context) {
                     } else null
 
                     val exactSynced = exactResult?.getSyncedLyricsOrNull()
-                    if (exactSynced != null) {
+                    val exactDurationOk = durationSec == null ||
+                        exactResult?.duration == null ||
+                        exactResult.duration <= 0.0 ||
+                        kotlin.math.abs(exactResult.duration - durationSec) <= 3.0
+                    if (exactSynced != null && exactDurationOk) {
                         Log.d(TAG, "LRCLib: Exact duration-matched synced lyrics found (duration=${durationSec}s)")
                         LyricsData(exactResult.getPlainLyricsOrNull(), exactSynced, null, "LRCLib")
                     } else {
@@ -4827,6 +4845,10 @@ class MusicRepository(context: Context) {
                                 if (resTitle == targetTitle || resTitle == simpTargetTitle) score += 120
                                 if (durationSec != null && result.duration != null && result.duration > 0.0) {
                                     val diff = kotlin.math.abs(result.duration - durationSec)
+                                    val maxSyncedDurDiff = if (isTempoModifiedTrack) 5.0 else 10.0
+                                    if (result.hasSyncedLyrics() && diff > maxSyncedDurDiff) {
+                                        return@mapNotNull null
+                                    }
                                     score += when {
                                         diff <= 2.0 -> 350
                                         diff <= 5.0 -> 220
@@ -4867,8 +4889,9 @@ class MusicRepository(context: Context) {
 
         Log.d(TAG, "fetchLyricsFromAPIs: priority=$apiPriority, isPrioritySet=$isPrioritySet, fallbackRetry=$fallbackRetry, ytVideoId=$ytVideoId, tempoModified=$isTempoModifiedTrack")
 
-        // Tempo-modified uploads (Slowed / Reverb / Sped Up) only align accurately to YouTube videoId-synced lyrics
-        if (ytVideoId != null && (isTempoModifiedTrack || !isPrioritySet)) {
+        // For YouTube Music tracks (exact videoId match) and tempo-modified uploads, SimpMusic
+        // matches the exact audio stream with zero studio intro/outro drift (just like Echo Music).
+        if (ytVideoId != null) {
             fetchSimpMusic()?.let { simpResult ->
                 if (!simpResult.syncedLyrics.isNullOrBlank()) {
                     return simpResult
@@ -4876,8 +4899,24 @@ class MusicRepository(context: Context) {
             }
         }
 
-        if (!isPrioritySet || apiPriority == LyricsApiPriority.BETTERLYRICS_FIRST) {
-            // Default first: Better Lyrics -> Lyrically -> LRCLib -> SimpMusic -> KuGou
+        if (isTempoModifiedTrack) {
+            // BetterLyrics lacks duration filtering, so prefer duration-matched providers for
+            // slowed/sped-up edits to prevent normal-speed timestamps from drifting out of sync.
+            val lrcResult = fetchLrcLib()
+            if (lrcResult != null) return lrcResult
+
+            val lyricallyResult = fetchLyrically()
+            if (lyricallyResult != null) return lyricallyResult
+
+            val kugouResult = fetchKuGou()
+            if (kugouResult != null && !kugouResult.syncedLyrics.isNullOrBlank()) return kugouResult
+
+            val neteaseResult = fetchNetEase()
+            if (neteaseResult != null && !neteaseResult.syncedLyrics.isNullOrBlank()) return neteaseResult
+            if (kugouResult != null) return kugouResult
+            if (neteaseResult != null) return neteaseResult
+        } else if (!isPrioritySet || apiPriority == LyricsApiPriority.BETTERLYRICS_FIRST) {
+            // Default: SimpMusic (YT exact) -> Better Lyrics -> Lyrically -> LRCLib -> KuGou -> NetEase
             val betterLyricsResult = fetchBetterLyrics()
             if (betterLyricsResult != null) return betterLyricsResult
 
@@ -4888,7 +4927,12 @@ class MusicRepository(context: Context) {
             if (lrcResult != null) return lrcResult
 
             val kugouResult = fetchKuGou()
+            if (kugouResult != null && !kugouResult.syncedLyrics.isNullOrBlank()) return kugouResult
+
+            val neteaseResult = fetchNetEase()
+            if (neteaseResult != null && !neteaseResult.syncedLyrics.isNullOrBlank()) return neteaseResult
             if (kugouResult != null) return kugouResult
+            if (neteaseResult != null) return neteaseResult
         } else {
             // User explicitly set priority
             if (apiPriority == LyricsApiPriority.LYRICALLY_FIRST) {
@@ -4896,9 +4940,6 @@ class MusicRepository(context: Context) {
                 if (lyricallyResult != null) return lyricallyResult
 
                 if (fallbackRetry) {
-                    val simpResult = fetchSimpMusic()
-                    if (simpResult != null && !simpResult.syncedLyrics.isNullOrBlank()) return simpResult
-
                     val betterLyricsResult = fetchBetterLyrics()
                     if (betterLyricsResult != null) return betterLyricsResult
 
@@ -4906,16 +4947,18 @@ class MusicRepository(context: Context) {
                     if (lrcResult != null) return lrcResult
 
                     val kugouResult = fetchKuGou()
+                    if (kugouResult != null && !kugouResult.syncedLyrics.isNullOrBlank()) return kugouResult
+
+                    val neteaseResult = fetchNetEase()
+                    if (neteaseResult != null && !neteaseResult.syncedLyrics.isNullOrBlank()) return neteaseResult
                     if (kugouResult != null) return kugouResult
+                    if (neteaseResult != null) return neteaseResult
                 }
             } else { // LRCLIB_FIRST
                 val lrcResult = fetchLrcLib()
                 if (lrcResult != null) return lrcResult
 
                 if (fallbackRetry) {
-                    val simpResult = fetchSimpMusic()
-                    if (simpResult != null && !simpResult.syncedLyrics.isNullOrBlank()) return simpResult
-
                     val betterLyricsResult = fetchBetterLyrics()
                     if (betterLyricsResult != null) return betterLyricsResult
 
@@ -4923,7 +4966,12 @@ class MusicRepository(context: Context) {
                     if (lyricallyResult != null) return lyricallyResult
 
                     val kugouResult = fetchKuGou()
+                    if (kugouResult != null && !kugouResult.syncedLyrics.isNullOrBlank()) return kugouResult
+
+                    val neteaseResult = fetchNetEase()
+                    if (neteaseResult != null && !neteaseResult.syncedLyrics.isNullOrBlank()) return neteaseResult
                     if (kugouResult != null) return kugouResult
+                    if (neteaseResult != null) return neteaseResult
                 }
             }
         }
@@ -4948,7 +4996,8 @@ class MusicRepository(context: Context) {
         title: String,
         cleanArtist: String,
         cleanTitle: String,
-        preferWordByWord: Boolean
+        preferWordByWord: Boolean,
+        durationMs: Long = 0L
     ): LyricsData? {
         val apiService = NetworkClient.rhythmLyricsApiService ?: return null
         val term = "$cleanArtist $cleanTitle"
@@ -4972,14 +5021,38 @@ class MusicRepository(context: Context) {
                     }
                 }
 
-                val bestTrack = allResults.firstOrNull { result ->
-                    val resultTitleCanon = canonicalizeForMatch(result.trackName ?: "")
-                    val resultArtistCanon = canonicalizeForMatch(result.artistName ?: "")
-                    val targetTitleCanon = canonicalizeForMatch(cleanTitle)
-                    val targetArtistCanon = canonicalizeForMatch(cleanArtist)
-                    (resultTitleCanon.contains(targetTitleCanon) || targetTitleCanon.contains(resultTitleCanon)) &&
-                    (resultArtistCanon.contains(targetArtistCanon) || targetArtistCanon.contains(resultArtistCanon))
-                }
+                val targetTitleCanon = canonicalizeForMatch(cleanTitle)
+                val targetArtistCanon = canonicalizeForMatch(cleanArtist)
+                val bestTrack = allResults
+                    .distinctBy { it.trackId }
+                    .mapNotNull { result ->
+                        val resultTitleCanon = canonicalizeForMatch(result.trackName ?: "")
+                        val resultArtistCanon = canonicalizeForMatch(result.artistName ?: "")
+                        if (resultTitleCanon.isBlank() || resultArtistCanon.isBlank()) return@mapNotNull null
+                        val titleMatch = resultTitleCanon.contains(targetTitleCanon) || targetTitleCanon.contains(resultTitleCanon)
+                        val artistMatch = resultArtistCanon.contains(targetArtistCanon) || targetArtistCanon.contains(resultArtistCanon)
+                        if (!titleMatch || !artistMatch) return@mapNotNull null
+
+                        val trackDurMs = result.trackTimeMillis ?: 0L
+                        if (durationMs > 0L && trackDurMs > 0L && kotlin.math.abs(trackDurMs - durationMs) > 8_000L) {
+                            return@mapNotNull null
+                        }
+
+                        var score = 0
+                        if (resultTitleCanon == targetTitleCanon) score += 120
+                        if (resultArtistCanon == targetArtistCanon) score += 100
+                        if (durationMs > 0L && trackDurMs > 0L) {
+                            val diffMs = kotlin.math.abs(trackDurMs - durationMs)
+                            score += when {
+                                diffMs <= 2_000L -> 350
+                                diffMs <= 4_000L -> 220
+                                else -> 80
+                            }
+                        }
+                        result to score
+                    }
+                    .maxByOrNull { it.second }
+                    ?.first
 
                 bestTrack?.let { track ->
                     try {

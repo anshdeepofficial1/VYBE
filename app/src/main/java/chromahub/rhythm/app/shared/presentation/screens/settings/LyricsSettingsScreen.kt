@@ -168,10 +168,14 @@ import chromahub.rhythm.app.shared.presentation.screens.settings.SettingGroup
 
 // Lyrics Settings Screen
 @Composable
-fun LyricsSettingsScreen(onBackClick: () -> Unit) {
+fun LyricsSettingsScreen(
+    onBackClick: () -> Unit,
+    onNavigateToLabs: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val appSettings = AppSettings.getInstance(context)
     val hapticFeedback = LocalHapticFeedback.current
+    var showGeminiKeyDialog by remember { mutableStateOf(false) }
 
     val lyricsSourcePreference by appSettings.lyricsSourcePreference.collectAsState()
     val bluetoothLyricsEnabled by appSettings.bluetoothLyricsEnabled.collectAsState()
@@ -490,6 +494,39 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
                                 description = context.getString(R.string.lyrics_settings_fallback_apis_desc),
                                 toggleState = apiFallback,
                                 onToggleChange = { appSettings.setLyricsApiFallbackRetry(it) }
+                            )
+                        )
+                    ),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            }
+
+            // 3b. Shortcut to full VYBE AI Lab inside Labs (Experimental)
+            item {
+                val geminiEnabled by appSettings.geminiLyricsEnabled.collectAsState()
+                val geminiApiKey by appSettings.geminiLyricsApiKey.collectAsState()
+                val geminiMode by appSettings.geminiLyricsMode.collectAsState()
+                Spacer(modifier = Modifier.height(12.dp))
+                Material3SettingsGroup(
+                    items = listOf(
+                        toMaterial3SettingsItem(
+                            context = context,
+                            hapticFeedback = hapticFeedback,
+                            item = SettingItem(
+                                icon = MaterialSymbolIcon("auto_awesome", filled = geminiEnabled && geminiApiKey.isNotBlank()),
+                                title = stringResource(R.string.vybe_ai_section_title),
+                                description = if (geminiApiKey.isNotBlank()) {
+                                    "Mode: ${geminiMode.displayName} • Manage all AI tools in Labs"
+                                } else {
+                                    "Optional BYOK Gemini tools — configure in Labs (Experimental)"
+                                },
+                                onClick = {
+                                    if (onNavigateToLabs != null) {
+                                        onNavigateToLabs()
+                                    } else {
+                                        showGeminiKeyDialog = true
+                                    }
+                                }
                             )
                         )
                     ),
@@ -977,6 +1014,12 @@ fun LyricsSettingsScreen(onBackClick: () -> Unit) {
         LrcRenameBehaviorBottomSheet(
             onDismiss = { showLrcRenameBottomSheet = false },
             appSettings = appSettings
+        )
+    }
+
+    if (showGeminiKeyDialog) {
+        chromahub.rhythm.app.shared.presentation.components.lyrics.GeminiApiKeySetupDialog(
+            onDismiss = { showGeminiKeyDialog = false }
         )
     }
 }

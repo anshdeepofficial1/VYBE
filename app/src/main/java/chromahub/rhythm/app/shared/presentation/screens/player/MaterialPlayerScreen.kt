@@ -2332,17 +2332,22 @@ fun MaterialPlayerScreen(
                                                 }
 
                                                 else -> {
+                                                    val activeLyrics = chromahub.rhythm.app.shared.presentation.components.lyrics.rememberEffectiveGeminiLyrics(
+                                                        originalLyrics = lyrics,
+                                                        songTitle = song?.title,
+                                                        songArtist = song?.artist
+                                                    ) ?: lyrics
                                                     // Check for word-by-word lyrics first (highest quality)
                                                     val translationAutoWord by appSettings.translationAutoWord.collectAsState()
-                                                    val wordByWordLyrics = remember(lyrics, translationAutoWord) {
-                                                        lyrics.getWordByWordLyricsOrNull() ?: run {
-                                                            if (translationAutoWord && lyrics.syncedLyrics != null) {
+                                                    val wordByWordLyrics = remember(activeLyrics, translationAutoWord) {
+                                                        activeLyrics.getWordByWordLyricsOrNull() ?: run {
+                                                            if (translationAutoWord && activeLyrics.syncedLyrics != null) {
                                                                 try {
                                                                     val options = LrcUtils.LrcParserOptions(
                                                                         trim = true, multiLine = true, errorText = null, autoWordSync = true
                                                                     )
                                                                     val parsed = LrcUtils.parseLyrics(
-                                                                        lyrics.syncedLyrics, audioMimeType = null,
+                                                                        activeLyrics.syncedLyrics, audioMimeType = null,
                                                                         parserOptions = options, format = LrcUtils.LyricFormat.LRC
                                                                     )
                                                                     if (parsed is SemanticLyrics.SyncedLyrics) {
@@ -2365,7 +2370,7 @@ fun MaterialPlayerScreen(
                                                             modifier = Modifier.fillMaxSize(),
                                                             onSeek = onLyricsSeek,
                                                             onTapLyricsView = onTapLyricsView,
-                                                            lyricsSource = lyrics.source,
+                                                            lyricsSource = activeLyrics.source,
                                                             textSizeMultiplier = playerLyricsTextSize,
                                                             textAlignment = lyricsTextAlign,
                                                             showTranslation = showLyricsTranslation,
@@ -2373,8 +2378,8 @@ fun MaterialPlayerScreen(
                                                         )
                                                     } else {
                                                         // Fall back to line-by-line synced or plain lyrics
-                                                        val lyricsText = remember(lyrics) {
-                                                            lyrics.getBestLyrics() ?: ""
+                                                        val lyricsText = remember(activeLyrics) {
+                                                            activeLyrics.getBestLyrics() ?: ""
                                                         }
                                                         val filteredPlainLyricsText = remember(
                                                             lyricsText,
@@ -2477,21 +2482,32 @@ fun MaterialPlayerScreen(
                         }
                     }
 
-                    // Live animated synchronized lyric ticker directly below album artwork
+                    // Echo Music-style transparent synchronized lyrics directly below album artwork
                     if (!showLyricsView && showLyrics && showPlayerInlineLyricTicker && song != null) {
+                        val effectiveTickerLyrics = chromahub.rhythm.app.shared.presentation.components.lyrics.rememberEffectiveGeminiLyrics(
+                            originalLyrics = lyrics,
+                            songTitle = song.title,
+                            songArtist = song.artist
+                        )
+                        val inlineTextAlign = when (playerTextAlignment) {
+                            "START" -> TextAlign.Start
+                            "END" -> TextAlign.End
+                            else -> TextAlign.Center
+                        }
                         chromahub.rhythm.app.shared.presentation.components.lyrics.PlayerLiveLyricTicker(
-                            lyrics = lyrics,
+                            lyrics = effectiveTickerLyrics,
                             currentTimeMs = currentTimeMs,
                             syncOffsetMs = effectiveLyricsOffsetMs,
                             isPlaying = isPlaying,
                             darkOverlayStyle = isDoomTakeover,
+                            textAlign = inlineTextAlign,
                             onClick = {
                                 if (showLyrics) {
                                     showLyricsView = true
                                     isLyricsContentVisible = true
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
                         )
                     }
 

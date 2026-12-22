@@ -117,6 +117,22 @@ enum class LyricsApiPriority(val displayName: String) {
 }
 
 /**
+ * Script conversion / lyrics mode for BYOK Google Gemini AI Lab.
+ */
+enum class GeminiRomanizationMode(val displayName: String, val shortLabel: String) {
+    HINGLISH("Hinglish / Native Flow (Latin)", "Hinglish"),
+    PHONETIC_ENGLISH("English Phonetic Spelling", "Phonetic"),
+    DUAL_BILINGUAL("Original + Hinglish (Dual Line)", "Dual"),
+    MEANING_TRANSLATION("Translate Meaning to English", "Translate");
+
+    companion object {
+        fun fromStorage(raw: String?): GeminiRomanizationMode {
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: HINGLISH
+        }
+    }
+}
+
+/**
  * Singleton class to manage all app settings using SharedPreferences
  */
 class AppSettings private constructor(context: Context) {
@@ -180,6 +196,15 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_AUTO_BLUETOOTH_LYRICS_LATENCY = "auto_bluetooth_lyrics_latency"
         private const val KEY_GLOBAL_LYRICS_OFFSET_MS = "global_lyrics_offset_ms"
         private const val KEY_SONG_LYRICS_OFFSETS = "song_lyrics_offsets"
+        private const val KEY_GEMINI_LYRICS_ENABLED = "gemini_lyrics_enabled"
+        private const val KEY_GEMINI_LYRICS_API_KEY = "gemini_lyrics_api_key"
+        private const val KEY_GEMINI_LYRICS_MODE = "gemini_lyrics_mode"
+        private const val KEY_GEMINI_LYRICS_AUTO_CONVERT = "gemini_lyrics_auto_convert"
+        private const val KEY_GEMINI_ROMANIZE_ENABLED = "gemini_romanize_enabled"
+        private const val KEY_GEMINI_MUSIC_DNA_ENABLED = "gemini_music_dna_enabled"
+        private const val KEY_GEMINI_MOOD_DJ_ENABLED = "gemini_mood_dj_enabled"
+        private const val KEY_GEMINI_LISTENING_SUMMARY_ENABLED = "gemini_listening_summary_enabled"
+        private const val KEY_GEMINI_SMART_EQ_ENABLED = "gemini_smart_eq_enabled"
         
         // Theme Settings
         private const val KEY_USE_SYSTEM_THEME = "use_system_theme"
@@ -836,6 +861,35 @@ class AppSettings private constructor(context: Context) {
     
     private val _showLyricsRomanization = MutableStateFlow(prefs.getBoolean(KEY_SHOW_LYRICS_ROMANIZATION, true))
     val showLyricsRomanization: StateFlow<Boolean> = _showLyricsRomanization.asStateFlow()
+
+    private val _geminiLyricsEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_LYRICS_ENABLED, false))
+    val geminiLyricsEnabled: StateFlow<Boolean> = _geminiLyricsEnabled.asStateFlow()
+
+    private val _geminiLyricsApiKey = MutableStateFlow(prefs.getString(KEY_GEMINI_LYRICS_API_KEY, "") ?: "")
+    val geminiLyricsApiKey: StateFlow<String> = _geminiLyricsApiKey.asStateFlow()
+
+    private val _geminiLyricsMode = MutableStateFlow(
+        GeminiRomanizationMode.fromStorage(prefs.getString(KEY_GEMINI_LYRICS_MODE, GeminiRomanizationMode.HINGLISH.name))
+    )
+    val geminiLyricsMode: StateFlow<GeminiRomanizationMode> = _geminiLyricsMode.asStateFlow()
+
+    private val _geminiLyricsAutoConvert = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_LYRICS_AUTO_CONVERT, false))
+    val geminiLyricsAutoConvert: StateFlow<Boolean> = _geminiLyricsAutoConvert.asStateFlow()
+
+    private val _geminiLyricsRomanizeEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_ROMANIZE_ENABLED, true))
+    val geminiLyricsRomanizeEnabled: StateFlow<Boolean> = _geminiLyricsRomanizeEnabled.asStateFlow()
+
+    private val _geminiMusicDnaEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_MUSIC_DNA_ENABLED, true))
+    val geminiMusicDnaEnabled: StateFlow<Boolean> = _geminiMusicDnaEnabled.asStateFlow()
+
+    private val _geminiMoodDjEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_MOOD_DJ_ENABLED, true))
+    val geminiMoodDjEnabled: StateFlow<Boolean> = _geminiMoodDjEnabled.asStateFlow()
+
+    private val _geminiListeningSummaryEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_LISTENING_SUMMARY_ENABLED, true))
+    val geminiListeningSummaryEnabled: StateFlow<Boolean> = _geminiListeningSummaryEnabled.asStateFlow()
+
+    private val _geminiSmartEqEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_SMART_EQ_ENABLED, true))
+    val geminiSmartEqEnabled: StateFlow<Boolean> = _geminiSmartEqEnabled.asStateFlow()
     
     private val _keepScreenOnLyrics = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SCREEN_ON_LYRICS, false))
     val keepScreenOnLyrics: StateFlow<Boolean> = _keepScreenOnLyrics.asStateFlow()
@@ -2805,6 +2859,52 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setShowLyricsRomanization(show: Boolean) {
         prefs.edit { putBoolean(KEY_SHOW_LYRICS_ROMANIZATION, show) }
         _showLyricsRomanization.value = show
+    }
+
+    fun setGeminiLyricsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_LYRICS_ENABLED, enabled) }
+        _geminiLyricsEnabled.value = enabled
+    }
+
+    fun setGeminiLyricsApiKey(apiKey: String) {
+        val trimmed = apiKey.trim()
+        prefs.edit { putString(KEY_GEMINI_LYRICS_API_KEY, trimmed) }
+        _geminiLyricsApiKey.value = trimmed
+    }
+
+    fun setGeminiLyricsMode(mode: GeminiRomanizationMode) {
+        prefs.edit { putString(KEY_GEMINI_LYRICS_MODE, mode.name) }
+        _geminiLyricsMode.value = mode
+    }
+
+    fun setGeminiLyricsAutoConvert(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_LYRICS_AUTO_CONVERT, enabled) }
+        _geminiLyricsAutoConvert.value = enabled
+    }
+
+    fun setGeminiLyricsRomanizeEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_ROMANIZE_ENABLED, enabled) }
+        _geminiLyricsRomanizeEnabled.value = enabled
+    }
+
+    fun setGeminiMusicDnaEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_MUSIC_DNA_ENABLED, enabled) }
+        _geminiMusicDnaEnabled.value = enabled
+    }
+
+    fun setGeminiMoodDjEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_MOOD_DJ_ENABLED, enabled) }
+        _geminiMoodDjEnabled.value = enabled
+    }
+
+    fun setGeminiListeningSummaryEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_LISTENING_SUMMARY_ENABLED, enabled) }
+        _geminiListeningSummaryEnabled.value = enabled
+    }
+
+    fun setGeminiSmartEqEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_SMART_EQ_ENABLED, enabled) }
+        _geminiSmartEqEnabled.value = enabled
     }
     
     fun setKeepScreenOnLyrics(enabled: Boolean) {
@@ -6060,6 +6160,17 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _showPlayerInlineLyricTicker.value = prefs.getBoolean(KEY_SHOW_PLAYER_INLINE_LYRIC_TICKER, true)
         _autoBluetoothLyricsLatency.value = prefs.getBoolean(KEY_AUTO_BLUETOOTH_LYRICS_LATENCY, true)
         _globalLyricsOffsetMs.value = prefs.getInt(KEY_GLOBAL_LYRICS_OFFSET_MS, 0).coerceIn(-3000, 3000)
+        _geminiLyricsEnabled.value = prefs.getBoolean(KEY_GEMINI_LYRICS_ENABLED, false)
+        _geminiLyricsApiKey.value = prefs.getString(KEY_GEMINI_LYRICS_API_KEY, "") ?: ""
+        _geminiLyricsMode.value = GeminiRomanizationMode.fromStorage(
+            prefs.getString(KEY_GEMINI_LYRICS_MODE, GeminiRomanizationMode.HINGLISH.name)
+        )
+        _geminiLyricsAutoConvert.value = prefs.getBoolean(KEY_GEMINI_LYRICS_AUTO_CONVERT, false)
+        _geminiLyricsRomanizeEnabled.value = prefs.getBoolean(KEY_GEMINI_ROMANIZE_ENABLED, true)
+        _geminiMusicDnaEnabled.value = prefs.getBoolean(KEY_GEMINI_MUSIC_DNA_ENABLED, true)
+        _geminiMoodDjEnabled.value = prefs.getBoolean(KEY_GEMINI_MOOD_DJ_ENABLED, true)
+        _geminiListeningSummaryEnabled.value = prefs.getBoolean(KEY_GEMINI_LISTENING_SUMMARY_ENABLED, true)
+        _geminiSmartEqEnabled.value = prefs.getBoolean(KEY_GEMINI_SMART_EQ_ENABLED, true)
         _searchHistory.value = prefs.getString(KEY_SEARCH_HISTORY, null)
         _showKeyboardOnSearchOpen.value = prefs.getBoolean(KEY_SHOW_KEYBOARD_ON_SEARCH_OPEN, true)
         _playlists.value = prefs.getString(KEY_PLAYLISTS, null)

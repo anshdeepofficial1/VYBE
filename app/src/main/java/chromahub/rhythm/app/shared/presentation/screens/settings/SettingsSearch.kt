@@ -404,11 +404,114 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "show_lyrics",
             title = context.getString(R.string.settings_show_lyrics),
             description = context.getString(R.string.settings_show_lyrics_desc),
-            keywords = listOf("lyrics", "show", "display", "text", "song words"),
+            keywords = listOf("lyrics", "show", "display", "text", "song words", "on off", "hide lyrics"),
             icon = MaterialSymbolIcon("lyrics"),
             route = SettingsRoutes.PLAYER_CUSTOMIZATION,
             parentScreen = context.getString(R.string.settings_player_customization),
             settingKey = "showLyrics"
+        ))
+        add(SearchableSettingItem(
+            id = "show_player_inline_lyric_ticker",
+            title = context.getString(R.string.lyrics_settings_inline_ticker_title),
+            description = context.getString(R.string.lyrics_settings_inline_ticker_desc),
+            keywords = listOf(
+                "lyrics", "inline lyrics", "live lyrics", "above song title", "below artwork",
+                "artwork lyrics", "lyric line", "ticker", "kugou", "karaoke", "hide lyrics", "on off"
+            ),
+            icon = MaterialSymbolIcon("subtitles"),
+            route = SettingsRoutes.PLAYER_CUSTOMIZATION,
+            parentScreen = context.getString(R.string.settings_player_customization),
+            settingKey = "showPlayerInlineLyricTicker"
+        ))
+        add(SearchableSettingItem(
+            id = "lyrics_auto_bluetooth_sync",
+            title = context.getString(R.string.lyrics_settings_auto_bt_sync_title),
+            description = context.getString(R.string.lyrics_settings_auto_bt_sync_desc),
+            keywords = listOf("lyrics", "sync", "bluetooth", "delay", "latency", "offset", "calibration", "timing"),
+            icon = MaterialSymbolIcon("bluetooth_audio"),
+            route = SettingsRoutes.LYRICS,
+            parentScreen = context.getString(R.string.lyrics_settings_title),
+            settingKey = "autoBluetoothLyricsLatency"
+        ))
+        add(SearchableSettingItem(
+            id = "lyrics_global_offset",
+            title = context.getString(R.string.lyrics_settings_global_offset_title),
+            description = context.getString(R.string.lyrics_settings_global_offset_desc),
+            keywords = listOf("lyrics", "sync", "offset", "timing", "delay", "lead", "early", "late", "calibration"),
+            icon = MaterialSymbolIcon("tune"),
+            route = SettingsRoutes.LYRICS,
+            parentScreen = context.getString(R.string.lyrics_settings_title),
+            settingKey = "globalLyricsOffsetMs"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_gemini_enabled",
+            title = context.getString(R.string.vybe_ai_section_title),
+            description = context.getString(R.string.vybe_ai_enable_desc),
+            keywords = listOf("ai", "labs", "experimental", "gemini", "google ai", "api key", "byok", "hinglish", "romanize", "transliterate", "convert", "script", "music dna", "mood dj", "echo", "innertune", "outertune"),
+            icon = MaterialSymbolIcon("auto_awesome"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiLyricsEnabled"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_gemini_api_key",
+            title = context.getString(R.string.vybe_ai_api_key_title),
+            description = context.getString(R.string.vybe_ai_api_key_dialog_desc),
+            keywords = listOf("gemini", "api", "key", "byok", "google", "ai studio", "labs", "hinglish", "romanize", "convert"),
+            icon = MaterialSymbolIcon("key"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiLyricsApiKey"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_romanize_mode",
+            title = context.getString(R.string.vybe_ai_mode_title),
+            description = context.getString(R.string.vybe_ai_romanize_switch_desc),
+            keywords = listOf("ai", "lyrics", "hinglish", "romanize", "phonetic", "dual", "translate", "convert", "script", "labs"),
+            icon = MaterialSymbolIcon("spellcheck"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiLyricsMode"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_music_dna",
+            title = context.getString(R.string.vybe_ai_music_dna_title),
+            description = context.getString(R.string.vybe_ai_music_dna_desc),
+            keywords = listOf("ai", "music dna", "song story", "meaning", "vibe", "echo", "labs"),
+            icon = MaterialSymbolIcon("psychology"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiMusicDnaEnabled"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_mood_dj",
+            title = context.getString(R.string.vybe_ai_mood_dj_title),
+            description = context.getString(R.string.vybe_ai_mood_dj_desc),
+            keywords = listOf("ai", "mood", "dj", "playlist", "recommend", "gemini", "smart", "vibe", "labs"),
+            icon = MaterialSymbolIcon("queue_music"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiMoodDjEnabled"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_listening_recap",
+            title = context.getString(R.string.vybe_ai_listening_recap_title),
+            description = context.getString(R.string.vybe_ai_listening_recap_desc),
+            keywords = listOf("ai", "recap", "wrapped", "insight", "stats", "echo brain", "labs"),
+            icon = MaterialSymbolIcon("insights"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiListeningSummaryEnabled"
+        ))
+        add(SearchableSettingItem(
+            id = "vybe_ai_smart_eq",
+            title = context.getString(R.string.vybe_ai_smart_eq_title),
+            description = context.getString(R.string.vybe_ai_smart_eq_desc),
+            keywords = listOf("ai", "eq", "equalizer", "advisor", "bass", "headphones", "smart eq", "labs"),
+            icon = MaterialSymbolIcon("equalizer"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiSmartEqEnabled"
         ))
         add(SearchableSettingItem(
             id = "lyrics_source",
@@ -424,7 +527,7 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             id = "lyrics_api_priority",
             title = context.getString(R.string.lyricssourcesettingsscreen_lyrics_api_priority),
             description = context.getString(R.string.lyrics_api_priority_desc),
-            keywords = listOf("lyrics", "api", "priority", "lyrically", "lrclib", "online"),
+            keywords = listOf("lyrics", "api", "priority", "lyrically", "lrclib", "simpmusic", "betterlyrics", "kugou", "netease", "echo", "online"),
             icon = MaterialSymbolIcon("lyrics"),
             route = SettingsRoutes.LYRICS,
             parentScreen = context.getString(R.string.settings_lyrics_source),

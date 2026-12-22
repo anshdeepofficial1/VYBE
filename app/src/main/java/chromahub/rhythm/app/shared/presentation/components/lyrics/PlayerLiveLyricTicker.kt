@@ -5,10 +5,14 @@
 
 package chromahub.rhythm.app.shared.presentation.components.lyrics
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -17,15 +21,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,16 +35,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,43 +60,78 @@ import chromahub.rhythm.app.util.RhythmLyricsParser
 import chromahub.rhythm.app.util.WordByWordLyricLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val EchoDecelEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+private val SYNCED_TIMESTAMP_REGEX = Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{0,3})?]")
+private const val INSTRUMENTAL_HOLD_FALLBACK_MS = 6_500L
+
+private data class InlineLyricDisplayState(
+    val key: String,
+    val timestampMs: Long,
+    val primaryText: String,
+    val secondaryText: String?,
+    val isPrimaryActive: Boolean,
+    val wordLine: WordByWordLyricLine?
+)
 
 /**
- * Smoothly interpolates [basePositionMs] on the display frame clock while [isPlaying] is true,
- * keeping synced lyrics crisp between ExoPlayer position updates without polling IPC overhead.
+ * Uninterrupted monotonic display-frame clock anchored to [basePositionMs].
+ * Avoids restarting the frame loop on every ExoPlayer poll tick, eliminating freezes,
+ * backward jumps, and stuttery karaoke sweeps across all lyric views.
  */
 @Composable
 fun rememberSmoothPlaybackPositionMs(
     basePositionMs: Long,
     isPlaying: Boolean
 ): Long {
-    if (!isPlaying) return basePositionMs
+    val latestBasePosMs by rememberUpdatedState(basePositionMs.coerceAtLeast(0L))
+    var livePosMs by remember { mutableLongStateOf(basePositionMs.coerceAtLeast(0L)) }
 
-    var anchorPosMs by remember { mutableLongStateOf(basePositionMs) }
-    var anchorFrameMs by remember { mutableLongStateOf(0L) }
-    var livePosMs by remember { mutableLongStateOf(basePositionMs) }
-
-    LaunchedEffect(basePositionMs, isPlaying) {
-        anchorPosMs = basePositionMs
-        livePosMs = basePositionMs
-        anchorFrameMs = 0L
-        while (isPlaying) {
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            livePosMs = latestBasePosMs
+            return@LaunchedEffect
+        }
+        livePosMs = latestBasePosMs
+        var lastFrameMs = 0L
+        while (true) {
             withFrameMillis { frameMs ->
-                if (anchorFrameMs == 0L) {
-                    anchorFrameMs = frameMs
+                val target = latestBasePosMs
+                if (lastFrameMs == 0L) {
+                    lastFrameMs = frameMs
+                    livePosMs = target
                 } else {
-                    val delta = (frameMs - anchorFrameMs).coerceIn(0L, 120L)
-                    livePosMs = anchorPosMs + delta
+                    val dt = (frameMs - lastFrameMs).coerceIn(0L, 50L)
+                    lastFrameMs = frameMs
+                    val diff = target - livePosMs
+                    if (abs(diff) > 650L) {
+                        // Genuine seek or track change: snap immediately.
+                        livePosMs = target
+                    } else {
+                        // Gentle PLL drift slew: stays locked to audio while never jumping backward.
+                        val correction = (diff * 0.14f).toLong().coerceIn(-8L, 14L)
+                        val step = (dt + correction).coerceAtLeast(0L)
+                        livePosMs = (livePosMs + step).coerceAtLeast(0L)
+                    }
                 }
             }
         }
     }
-    return livePosMs
+
+    return if (!isPlaying) basePositionMs.coerceAtLeast(0L) else livePosMs
 }
 
 /**
- * KuGou Music inspired borderless inline karaoke lyric strip blended organically beneath the
- * player artwork. Features progressive active-line sweep + faint next-line preview and zero boxy chrome.
+ * Echo Music-inspired transparent inline synced lyrics block floating cleanly directly
+ * beneath album artwork (above the song title):
+ * - Zero background fill, zero card/box, zero scrim strip, zero edge lines.
+ * - Active line: bold bright ExtraBold text (crisp word highlights when TTML word timing exists).
+ * - Next line (or upcoming line during intros/instrumental gaps): dimmed at 45% opacity.
+ * - Exact Echo transition timing: 280ms upward slide (24dp in, 12dp out) + 180ms out fade,
+ *   reversing direction on backward seeks and disabling transitions under Reduce Motion.
+ * - Hidden when only plain unsynced lyrics exist.
  */
 @Composable
 fun PlayerLiveLyricTicker(
@@ -104,10 +141,25 @@ fun PlayerLiveLyricTicker(
     syncOffsetMs: Long = 0L,
     isPlaying: Boolean = true,
     darkOverlayStyle: Boolean = false,
+    activeTextColor: Color? = null,
+    textAlign: TextAlign = TextAlign.Start,
     modifier: Modifier = Modifier
 ) {
-    val wordByWordRaw = remember(lyrics) {
-        lyrics?.getWordByWordLyricsOrNull()
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val reduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+
+    val safeLyrics = lyrics?.takeUnless { it.isErrorMessage() }
+    val wordByWordRaw = remember(safeLyrics) {
+        safeLyrics?.getWordByWordLyricsOrNull()
     }
     val parsedWordLines by produceState<List<WordByWordLyricLine>>(emptyList(), wordByWordRaw) {
         value = if (wordByWordRaw.isNullOrBlank()) {
@@ -119,266 +171,185 @@ fun PlayerLiveLyricTicker(
         }
     }
 
-    val lyricsText = remember(lyrics, parsedWordLines) {
+    val syncedRaw = remember(safeLyrics, parsedWordLines) {
         when {
-            !lyrics?.syncedLyrics.isNullOrBlank() -> lyrics?.syncedLyrics.orEmpty()
+            safeLyrics != null && !safeLyrics.syncedLyrics.isNullOrBlank() -> safeLyrics.syncedLyrics.orEmpty()
             parsedWordLines.isNotEmpty() -> RhythmLyricsParser.toLRCFormat(parsedWordLines)
-            else -> lyrics?.plainLyrics.orEmpty()
+            else -> ""
         }
     }
 
-    val likelySynced = remember(lyricsText) {
-        Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{0,3})?]").containsMatchIn(lyricsText)
+    val hasSyncedTimestamps = remember(syncedRaw) {
+        syncedRaw.isNotBlank() && SYNCED_TIMESTAMP_REGEX.containsMatchIn(syncedRaw)
     }
 
-    val parsedLyrics by produceState<List<LyricLine>?>(if (likelySynced) null else emptyList(), lyricsText, likelySynced) {
-        value = if (!likelySynced) emptyList() else withContext(Dispatchers.Default) {
-            LyricsParser.parseLyrics(lyricsText)
+    val parsedLyrics by produceState<List<LyricLine>>(emptyList(), syncedRaw, hasSyncedTimestamps) {
+        value = if (!hasSyncedTimestamps) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.Default) {
+                LyricsParser.parseLyrics(syncedRaw)
+            }
         }
     }
 
     val smoothTimeMs = rememberSmoothPlaybackPositionMs(currentTimeMs, isPlaying)
     val adjustedTimeMs = (smoothTimeMs + syncOffsetMs).coerceAtLeast(0L)
 
-    val activeWordPair = remember(parsedWordLines, adjustedTimeMs) {
-        if (parsedWordLines.isEmpty()) {
-            null
-        } else {
-            val activeIdx = parsedWordLines.indexOfLast {
-                it.lineTimestamp <= adjustedTimeMs && it.plainLineText().isNotBlank()
-            }.let { found ->
-                if (found >= 0) found else parsedWordLines.indexOfFirst { it.plainLineText().isNotBlank() }
-            }
-            if (activeIdx >= 0) {
-                val active = parsedWordLines[activeIdx]
-                val next = ((activeIdx + 1) until parsedWordLines.size)
-                    .firstOrNull { parsedWordLines[it].plainLineText().isNotBlank() }
-                    ?.let { parsedWordLines[it] }
-                active to next
-            } else null
-        }
-    }
-
-    val activeLineTriple = remember(parsedLyrics, adjustedTimeMs) {
-        val list = parsedLyrics
-        if (list.isNullOrEmpty()) {
-            null
-        } else {
-            var low = 0
-            var high = list.lastIndex
-            var matchIdx = -1
-            while (low <= high) {
-                val mid = (low + high) ushr 1
-                if (list[mid].timestamp <= adjustedTimeMs) {
-                    matchIdx = mid
-                    low = mid + 1
-                } else {
-                    high = mid - 1
-                }
-            }
-            val resolvedIdx = if (matchIdx >= 0) {
-                var idx = matchIdx
-                while (idx > 0 && list[idx].text.isBlank()) idx--
-                if (list[idx].text.isNotBlank()) idx else list.indexOfFirst { it.text.isNotBlank() }
-            } else {
-                list.indexOfFirst { it.text.isNotBlank() }
-            }
-            if (resolvedIdx >= 0) {
-                val active = list[resolvedIdx]
-                val next = ((resolvedIdx + 1) until list.size)
-                    .firstOrNull { list[it].text.isNotBlank() }
-                    ?.let { list[it] }
-                Triple(active, next, resolvedIdx)
-            } else null
-        }
-    }
-
-    val plainFallbackLine = remember(lyrics, likelySynced, parsedWordLines) {
-        if (!likelySynced && parsedWordLines.isEmpty() && lyrics?.isErrorMessage() != true) {
-            lyrics?.plainLyrics
-                ?.lineSequence()
-                ?.map { it.trim() }
-                ?.firstOrNull { it.isNotBlank() }
-        } else {
-            null
-        }
-    }
-
-    val activeWordLine = activeWordPair?.first
-    val nextWordLine = activeWordPair?.second
-    val activeLine = activeLineTriple?.first
-    val nextSyncedLine = activeLineTriple?.second
-
-    val activeText = (activeWordLine?.plainLineText()?.takeIf { it.isNotBlank() }
-        ?: activeLine?.text?.trim()?.takeIf { it.isNotBlank() }
-        ?: plainFallbackLine)
-        ?.lineSequence()
-        ?.firstOrNull()
-        ?.trim()
-
-    val nextText = (nextWordLine?.plainLineText()?.takeIf { it.isNotBlank() }
-        ?: nextSyncedLine?.text?.trim()?.takeIf { it.isNotBlank() })
-        ?.lineSequence()
-        ?.firstOrNull()
-        ?.trim()
-        ?.takeIf { !it.equals(activeText, ignoreCase = true) }
-
-    val primaryTextColor = if (darkOverlayStyle) Color.White else MaterialTheme.colorScheme.onSurface
-    val accentSweepColor = if (darkOverlayStyle) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f)
-            .let { if (it == Color.Unspecified) Color.White else it }
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-    val karaokeStartColor = if (darkOverlayStyle) Color.White else accentSweepColor
-    val karaokeEndColor = if (darkOverlayStyle) Color(0xFFBDF7D7).takeIf { darkOverlayStyle } ?: primaryTextColor else MaterialTheme.colorScheme.primary
-    val unSpokenColor = if (darkOverlayStyle) {
-        Color.White.copy(alpha = 0.44f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
-    }
-    val nextPreviewColor = if (darkOverlayStyle) {
-        Color.White.copy(alpha = 0.42f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f)
-    }
-    val featherScrim = if (darkOverlayStyle) Color.Black.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.26f)
-    val softFeatherBrush = remember(featherScrim) {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color.Transparent,
-                0.28f to featherScrim,
-                0.72f to featherScrim,
-                1f to Color.Transparent
-            )
+    val displayState = remember(parsedWordLines, parsedLyrics, adjustedTimeMs) {
+        resolveInlineDisplayState(
+            wordLines = parsedWordLines,
+            syncedLines = parsedLyrics,
+            adjustedTimeMs = adjustedTimeMs
         )
     }
-    val textShadow = remember(darkOverlayStyle) {
-        if (darkOverlayStyle) Shadow(color = Color.Black.copy(alpha = 0.45f), blurRadius = 8f) else null
+
+    val resolvedActiveColor = activeTextColor ?: if (darkOverlayStyle) {
+        Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val dimmedColor = resolvedActiveColor.copy(alpha = 0.45f)
+    val subtleShadow = remember(darkOverlayStyle, activeTextColor) {
+        if (darkOverlayStyle && activeTextColor == null) {
+            Shadow(
+                color = Color.Black.copy(alpha = 0.32f),
+                offset = Offset(0f, 1.5f),
+                blurRadius = 8f
+            )
+        } else {
+            null
+        }
     }
 
+    val horizontalAlignment = when (textAlign) {
+        TextAlign.Center -> Alignment.CenterHorizontally
+        TextAlign.End, TextAlign.Right -> Alignment.End
+        else -> Alignment.Start
+    }
+    val incomingTravelPx = with(density) { 24.dp.toPx().roundToInt() }
+    val outgoingTravelPx = with(density) { 12.dp.toPx().roundToInt() }
+
     AnimatedVisibility(
-        visible = !activeText.isNullOrBlank(),
-        enter = fadeIn(tween(180)) + expandVertically(tween(180)),
-        exit = fadeOut(tween(140)) + shrinkVertically(tween(140)),
+        visible = displayState != null,
+        enter = if (reduceMotion) {
+            EnterTransition.None
+        } else {
+            fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                expandVertically(tween(240, easing = FastOutSlowInEasing))
+        },
+        exit = if (reduceMotion) {
+            ExitTransition.None
+        } else {
+            fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+        },
         modifier = modifier
     ) {
-        if (!activeText.isNullOrBlank()) {
-            Box(
+        if (displayState != null) {
+            AnimatedContent(
+                targetState = displayState,
+                contentKey = { it.key },
+                transitionSpec = {
+                    if (reduceMotion) {
+                        (EnterTransition.None togetherWith ExitTransition.None)
+                            .using(SizeTransform(clip = false))
+                    } else {
+                        val movingBackward = targetState.timestampMs < initialState.timestampMs
+                        val enterOffsetY = if (movingBackward) -incomingTravelPx else incomingTravelPx
+                        val exitOffsetY = if (movingBackward) outgoingTravelPx else -outgoingTravelPx
+                        (slideInVertically(tween(280, easing = EchoDecelEasing)) { enterOffsetY } +
+                            fadeIn(tween(280, easing = EchoDecelEasing)))
+                            .togetherWith(
+                                slideOutVertically(tween(220, easing = EchoDecelEasing)) { exitOffsetY } +
+                                    fadeOut(tween(180, easing = FastOutSlowInEasing))
+                            )
+                            .using(SizeTransform(clip = false))
+                    }
+                },
+                label = "EchoInlineLyricTransition",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(softFeatherBrush)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onClick
                     )
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
+                    .padding(vertical = 4.dp)
+            ) { state ->
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    horizontalAlignment = horizontalAlignment,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    AnimatedContent(
-                        targetState = activeText,
-                        transitionSpec = {
-                            (slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { it / 3 } + fadeIn(tween(115)))
-                                .togetherWith(slideOutVertically(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { -it / 3 } + fadeOut(tween(90)))
-                        },
-                        label = "KuGouInlineLyricActiveTransition"
-                    ) { currentText ->
-                        val wordLine = activeWordLine
-                        if (wordLine != null && wordLine.plainLineText() == currentText && wordLine.words.isNotEmpty()) {
-                            val styled = buildAnnotatedString {
-                                wordLine.words.forEachIndexed { idx, w ->
-                                    val spoken = adjustedTimeMs >= w.timestamp
-                                    val isCurrentWord = adjustedTimeMs in w.timestamp..w.endtime
-                                    val wordColor = when {
-                                        isCurrentWord -> karaokeStartColor
-                                        spoken -> primaryTextColor
-                                        else -> unSpokenColor
-                                    }
-                                    val weight = if (spoken) FontWeight.Bold else FontWeight.Medium
-                                    withStyle(SpanStyle(fontWeight = weight, color = wordColor, shadow = textShadow)) {
-                                        append(w.text)
-                                    }
-                                    if (!w.isPart && idx < wordLine.words.lastIndex) {
-                                        append(" ")
-                                    }
+                    val activeWordLine = state.wordLine
+                    if (state.isPrimaryActive && activeWordLine != null && activeWordLine.words.isNotEmpty()) {
+                        val styled = buildAnnotatedString {
+                            activeWordLine.words.forEachIndexed { idx, w ->
+                                val spoken = adjustedTimeMs >= w.timestamp
+                                val wordColor = if (spoken) resolvedActiveColor else dimmedColor
+                                val wordWeight = if (spoken) FontWeight.ExtraBold else FontWeight.SemiBold
+                                withStyle(
+                                    SpanStyle(
+                                        color = wordColor,
+                                        fontWeight = wordWeight,
+                                        shadow = subtleShadow
+                                    )
+                                ) {
+                                    append(w.text)
+                                }
+                                if (!w.isPart && idx < activeWordLine.words.lastIndex) {
+                                    append(" ")
                                 }
                             }
-                            Text(
-                                text = styled,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.5.sp,
-                                    letterSpacing = 0.15.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                        } else {
-                            // Progressive KuGou-style horizontal karaoke fill across line-timed lyrics
-                            val lineStart = activeLine?.timestamp ?: 0L
-                            val lineEnd = (nextSyncedLine?.timestamp ?: activeLine?.endTime ?: (lineStart + 3200L))
-                                .coerceAtLeast(lineStart + 500L)
-                            val lineProgress = if (activeLine != null) {
-                                ((adjustedTimeMs - lineStart).toFloat() / (lineEnd - lineStart).toFloat())
-                                    .coerceIn(0.05f, 1f)
-                            } else 1f
-                            val fadeTail = (lineProgress + 0.08f).coerceAtMost(1f)
-                            val karaokeBrush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to karaokeStartColor,
-                                    lineProgress to karaokeEndColor,
-                                    fadeTail to unSpokenColor,
-                                    1f to unSpokenColor
-                                )
-                            )
-                            val textStyle = if (activeLine != null) {
-                                TextStyle(
-                                    brush = karaokeBrush,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.15.sp,
-                                    shadow = textShadow
-                                )
-                            } else {
-                                TextStyle(
-                                    color = primaryTextColor,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.15.sp,
-                                    shadow = textShadow
-                                )
-                            }
-                            Text(
-                                text = currentText,
-                                style = textStyle,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
                         }
+                        Text(
+                            text = styled,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                lineHeight = 22.sp,
+                                letterSpacing = (-0.25).sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = textAlign,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            text = state.primaryText,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = if (state.isPrimaryActive) 17.sp else 15.sp,
+                                lineHeight = if (state.isPrimaryActive) 22.sp else 20.sp,
+                                letterSpacing = (-0.25).sp,
+                                fontWeight = if (state.isPrimaryActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                shadow = subtleShadow
+                            ),
+                            color = if (state.isPrimaryActive) resolvedActiveColor else dimmedColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = textAlign,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
-                    if (!nextText.isNullOrBlank()) {
+                    val secondary = state.secondaryText
+                    if (!secondary.isNullOrBlank()) {
                         Text(
-                            text = nextText,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                letterSpacing = 0.1.sp,
-                                shadow = textShadow
+                            text = secondary,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.5.sp,
+                                lineHeight = 18.sp,
+                                letterSpacing = (-0.1).sp,
+                                fontWeight = FontWeight.Medium,
+                                shadow = subtleShadow
                             ),
-                            color = nextPreviewColor,
+                            color = dimmedColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp)
+                            textAlign = textAlign,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -386,6 +357,132 @@ fun PlayerLiveLyricTicker(
         }
     }
 }
+
+private fun resolveInlineDisplayState(
+    wordLines: List<WordByWordLyricLine>,
+    syncedLines: List<LyricLine>,
+    adjustedTimeMs: Long
+): InlineLyricDisplayState? {
+    if (wordLines.isNotEmpty()) {
+        val nonBlank = wordLines.filter { it.plainLineText().isNotBlank() }
+        if (nonBlank.isNotEmpty()) {
+            val activeIdx = nonBlank.indexOfLast { it.lineTimestamp <= adjustedTimeMs }
+            if (activeIdx < 0) {
+                // Intro: keep the first upcoming line dimmed at 45% until its timestamp.
+                val upcoming = nonBlank.first()
+                return InlineLyricDisplayState(
+                    key = "w_pre_${upcoming.lineTimestamp}",
+                    timestampMs = upcoming.lineTimestamp,
+                    primaryText = upcoming.plainLineText().firstLine(),
+                    secondaryText = null,
+                    isPrimaryActive = false,
+                    wordLine = null
+                )
+            }
+            val current = nonBlank[activeIdx]
+            val next = nonBlank.getOrNull(activeIdx + 1)
+            val currentEnd = current.words.maxOfOrNull { it.endtime } ?: (current.lineTimestamp + 3_500L)
+            if (next != null && adjustedTimeMs > currentEnd + 1_200L && next.lineTimestamp - adjustedTimeMs > 600L) {
+                // Instrumental break after a word-timed line ended: dim the upcoming line.
+                return InlineLyricDisplayState(
+                    key = "w_gap_${next.lineTimestamp}",
+                    timestampMs = next.lineTimestamp,
+                    primaryText = next.plainLineText().firstLine(),
+                    secondaryText = null,
+                    isPrimaryActive = false,
+                    wordLine = null
+                )
+            }
+            val currentText = current.plainLineText().firstLine()
+            val nextText = next?.plainLineText()?.firstLine()?.takeIf { !it.equals(currentText, ignoreCase = true) }
+            return InlineLyricDisplayState(
+                key = "w_${current.lineTimestamp}",
+                timestampMs = current.lineTimestamp,
+                primaryText = currentText,
+                secondaryText = nextText,
+                isPrimaryActive = true,
+                wordLine = current
+            )
+        }
+    }
+
+    if (syncedLines.isEmpty()) return null
+
+    var low = 0
+    var high = syncedLines.lastIndex
+    var matchIdx = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (syncedLines[mid].timestamp <= adjustedTimeMs) {
+            matchIdx = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+
+    if (matchIdx < 0) {
+        val upcoming = syncedLines.firstOrNull { it.text.isNotBlank() } ?: return null
+        return InlineLyricDisplayState(
+            key = "s_pre_${upcoming.timestamp}",
+            timestampMs = upcoming.timestamp,
+            primaryText = upcoming.text.firstLine(),
+            secondaryText = null,
+            isPrimaryActive = false,
+            wordLine = null
+        )
+    }
+
+    val matched = syncedLines[matchIdx]
+    val nextNonBlank = ((matchIdx + 1) until syncedLines.size)
+        .firstOrNull { syncedLines[it].text.isNotBlank() }
+        ?.let { syncedLines[it] }
+
+    // Explicit blank timestamp marker in LRC indicates an instrumental break: show upcoming line dimmed.
+    if (matched.text.isBlank()) {
+        val upcoming = nextNonBlank ?: return null
+        return InlineLyricDisplayState(
+            key = "s_gap_${upcoming.timestamp}",
+            timestampMs = upcoming.timestamp,
+            primaryText = upcoming.text.firstLine(),
+            secondaryText = null,
+            isPrimaryActive = false,
+            wordLine = null
+        )
+    }
+
+    // Explicit endTime past an instrumental break also transitions to dimmed upcoming preview.
+    val explicitEnd = matched.endTime
+    if (nextNonBlank != null &&
+        ((explicitEnd != null && adjustedTimeMs > explicitEnd + 1_200L && nextNonBlank.timestamp - adjustedTimeMs > 600L) ||
+            (explicitEnd == null &&
+                nextNonBlank.timestamp - matched.timestamp >= 9_000L &&
+                adjustedTimeMs > matched.timestamp + INSTRUMENTAL_HOLD_FALLBACK_MS))
+    ) {
+        return InlineLyricDisplayState(
+            key = "s_gap_${nextNonBlank.timestamp}",
+            timestampMs = nextNonBlank.timestamp,
+            primaryText = nextNonBlank.text.firstLine(),
+            secondaryText = null,
+            isPrimaryActive = false,
+            wordLine = null
+        )
+    }
+
+    val activeText = matched.text.firstLine()
+    val nextText = nextNonBlank?.text?.firstLine()?.takeIf { !it.equals(activeText, ignoreCase = true) }
+    return InlineLyricDisplayState(
+        key = "s_${matched.timestamp}",
+        timestampMs = matched.timestamp,
+        primaryText = activeText,
+        secondaryText = nextText,
+        isPrimaryActive = true,
+        wordLine = null
+    )
+}
+
+private fun String.firstLine(): String =
+    lineSequence().firstOrNull()?.trim().orEmpty()
 
 private fun WordByWordLyricLine.plainLineText(): String = buildString {
     words.forEachIndexed { idx, w ->

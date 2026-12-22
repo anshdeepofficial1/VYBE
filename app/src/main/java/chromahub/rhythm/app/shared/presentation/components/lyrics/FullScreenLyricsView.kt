@@ -105,6 +105,11 @@ fun FullScreenLyricsView(
     val keepScreenOnLyrics by appSettings.keepScreenOnLyrics.collectAsState()
     val playerLyricsAlignment by appSettings.playerLyricsAlignment.collectAsState()
     val showLyricsBackgroundArtwork by appSettings.showLyricsBackgroundArtwork.collectAsState()
+    val effectiveLyrics = rememberEffectiveGeminiLyrics(
+        originalLyrics = lyrics,
+        songTitle = song?.title,
+        songArtist = song?.artist
+    )
 
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -688,17 +693,18 @@ fun FullScreenLyricsView(
                         }
 
                         else -> {
+                            val activeLyrics = effectiveLyrics ?: lyrics
                             val appSettings = remember { AppSettings.getInstance(context) }
                             val translationAutoWord by appSettings.translationAutoWord.collectAsState()
-                            val wordByWordLyrics = remember(lyrics, translationAutoWord) {
-                                lyrics.getWordByWordLyricsOrNull() ?: run {
-                                    if (translationAutoWord && lyrics.syncedLyrics != null) {
+                            val wordByWordLyrics = remember(activeLyrics, translationAutoWord) {
+                                activeLyrics.getWordByWordLyricsOrNull() ?: run {
+                                    if (translationAutoWord && activeLyrics.syncedLyrics != null) {
                                         try {
                                             val options = LrcUtils.LrcParserOptions(
                                                 trim = true, multiLine = true, errorText = null, autoWordSync = true
                                             )
                                             val parsed = LrcUtils.parseLyrics(
-                                                lyrics.syncedLyrics, audioMimeType = null,
+                                                activeLyrics.syncedLyrics, audioMimeType = null,
                                                 parserOptions = options, format = LrcUtils.LyricFormat.LRC
                                             )
                                             if (parsed is SemanticLyrics.SyncedLyrics) {
@@ -719,15 +725,15 @@ fun FullScreenLyricsView(
                                     isPlaying = isPlaying,
                                     modifier = Modifier.fillMaxSize(),
                                     onSeek = onLyricsSeek,
-                                    lyricsSource = lyrics.source,
+                                    lyricsSource = activeLyrics.source,
                                     textSizeMultiplier = playerLyricsTextSize,
                                     textAlignment = lyricsTextAlign,
                                     showTranslation = showTranslation,
                                     showRomanization = showRomanization
                                 )
                             } else {
-                                val lyricsText = remember(lyrics) {
-                                    lyrics.getBestLyrics() ?: ""
+                                val lyricsText = remember(activeLyrics) {
+                                    activeLyrics.getBestLyrics() ?: ""
                                 }
                                 SyncedLyricsView(
                                     lyrics = lyricsText,
@@ -738,7 +744,7 @@ fun FullScreenLyricsView(
                                     onSeek = onLyricsSeek,
                                     showTranslation = showTranslation,
                                     showRomanization = showRomanization,
-                                    lyricsSource = lyrics.source,
+                                    lyricsSource = activeLyrics.source,
                                     textSizeMultiplier = playerLyricsTextSize,
                                     textAlignment = lyricsTextAlign
                                 )
@@ -758,6 +764,13 @@ fun FullScreenLyricsView(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            GeminiLyricsFloatingButton(
+                                originalLyrics = lyrics,
+                                songTitle = song?.title,
+                                songArtist = song?.artist,
+                                onNavigateToLyricsSettings = onNavigateToLyricsSettings
+                            )
+
                             // Quick Toggle Romanization
                             FilledTonalIconToggleButton(
                                 checked = showRomanization,
@@ -1008,17 +1021,18 @@ fun FullScreenLyricsView(
                         }
 
                         else -> {
+                            val activeLyrics = effectiveLyrics ?: lyrics
                             val appSettingsInst = remember { AppSettings.getInstance(context) }
                             val translationAutoWord2 by appSettingsInst.translationAutoWord.collectAsState()
-                            val wordByWordLyrics = remember(lyrics, translationAutoWord2) {
-                                lyrics.getWordByWordLyricsOrNull() ?: run {
-                                    if (translationAutoWord2 && lyrics.syncedLyrics != null) {
+                            val wordByWordLyrics = remember(activeLyrics, translationAutoWord2) {
+                                activeLyrics.getWordByWordLyricsOrNull() ?: run {
+                                    if (translationAutoWord2 && activeLyrics.syncedLyrics != null) {
                                         try {
                                             val options = LrcUtils.LrcParserOptions(
                                                 trim = true, multiLine = true, errorText = null, autoWordSync = true
                                             )
                                             val parsed = LrcUtils.parseLyrics(
-                                                lyrics.syncedLyrics, audioMimeType = null,
+                                                activeLyrics.syncedLyrics, audioMimeType = null,
                                                 parserOptions = options, format = LrcUtils.LyricFormat.LRC
                                             )
                                             if (parsed is SemanticLyrics.SyncedLyrics) {
@@ -1039,15 +1053,15 @@ fun FullScreenLyricsView(
                                     isPlaying = isPlaying,
                                     modifier = Modifier.fillMaxSize(),
                                     onSeek = onLyricsSeek,
-                                    lyricsSource = lyrics.source,
+                                    lyricsSource = activeLyrics.source,
                                     textSizeMultiplier = playerLyricsTextSize,
                                     textAlignment = lyricsTextAlign,
                                     showTranslation = showTranslation,
                                     showRomanization = showRomanization
                                 )
                             } else {
-                                val lyricsText = remember(lyrics) {
-                                    lyrics.getBestLyrics() ?: ""
+                                val lyricsText = remember(activeLyrics) {
+                                    activeLyrics.getBestLyrics() ?: ""
                                 }
                                 SyncedLyricsView(
                                     lyrics = lyricsText,
@@ -1058,7 +1072,7 @@ fun FullScreenLyricsView(
                                     onSeek = onLyricsSeek,
                                     showTranslation = showTranslation,
                                     showRomanization = showRomanization,
-                                    lyricsSource = lyrics.source,
+                                    lyricsSource = activeLyrics.source,
                                     textSizeMultiplier = playerLyricsTextSize,
                                     textAlignment = lyricsTextAlign
                                 )
@@ -1078,6 +1092,13 @@ fun FullScreenLyricsView(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            GeminiLyricsFloatingButton(
+                                originalLyrics = lyrics,
+                                songTitle = song?.title,
+                                songArtist = song?.artist,
+                                onNavigateToLyricsSettings = onNavigateToLyricsSettings
+                            )
+
                             // Quick Toggle Romanization
                             FilledTonalIconToggleButton(
                                 checked = showRomanization,

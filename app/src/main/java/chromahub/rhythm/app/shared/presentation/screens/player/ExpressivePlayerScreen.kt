@@ -1339,9 +1339,18 @@ fun ExpressivePlayerScreen(
                     }
                 }
 
+                val effectiveLyrics = chromahub.rhythm.app.shared.presentation.components.lyrics.rememberEffectiveGeminiLyrics(
+                    originalLyrics = lyrics,
+                    songTitle = song?.title,
+                    songArtist = song?.artist
+                )
+
                 val lyricsView = @Composable { modifier: Modifier ->
                     RhythmPlayerLyricsPanel(
-                        lyrics = lyrics,
+                        lyrics = effectiveLyrics,
+                        originalLyrics = lyrics,
+                        songTitle = song?.title,
+                        songArtist = song?.artist,
                         isLoadingLyrics = isLoadingLyrics,
                         onlineOnlyLyrics = onlineOnlyLyrics,
                         currentTimeMs = currentTimeMs,
@@ -1369,7 +1378,9 @@ fun ExpressivePlayerScreen(
                 }
 
                 // Use fully qualified AnimatedVisibility to avoid ColumnScope receiver capture
-                val showBelowArtTicker = showLyrics && lyrics?.hasLyrics() == true && !lyrics.isErrorMessage()
+                val hasSyncedTickerLyrics = effectiveLyrics != null && !effectiveLyrics.isErrorMessage() &&
+                    (!effectiveLyrics.syncedLyrics.isNullOrBlank() || effectiveLyrics.getWordByWordLyricsOrNull() != null)
+                val showBelowArtTicker = showLyrics && showPlayerInlineLyricTicker && hasSyncedTickerLyrics
                 val artworkContent = @Composable { modifier: Modifier ->
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showAlbumArt || lyricsVisible || showBelowArtTicker,
@@ -1426,53 +1437,26 @@ fun ExpressivePlayerScreen(
                                             modifier = Modifier.weight(1f),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                        val sleepTimerActiveState by (musicViewModel?.sleepTimerActive?.collectAsState() ?: remember { mutableStateOf(false) })
-                                        val sleepTimerRemainingSecondsState by (musicViewModel?.sleepTimerRemainingSeconds?.collectAsState() ?: remember { mutableStateOf(0L) })
-                                        androidx.compose.animation.AnimatedVisibility(
-                                            visible = sleepTimerActiveState && sleepTimerRemainingSecondsState > 0,
-                                            enter = fadeIn(),
-                                            exit = fadeOut()
-                                        ) {
-                                            val mins = sleepTimerRemainingSecondsState / 60
-                                            val secs = sleepTimerRemainingSecondsState % 60
-                                            val timerText = String.format("%02d:%02d", mins, secs)
-                                            Surface(
-                                                onClick = onSleepTimer,
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(bottom = 6.dp)
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Icon(
-                                                        icon = RhythmIcons.Player.Timer,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                         text = "⏳ " + timerText,
-                                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                                                    )
-                                                }
-                                            }
-                                        }
                                             if (showAlbumArt) {
                                                 artworkView(Modifier.fillMaxSize(), false)
                                             }
                                         }
                                         if (showLyrics && showPlayerInlineLyricTicker) {
                                             chromahub.rhythm.app.shared.presentation.components.lyrics.PlayerLiveLyricTicker(
-                                                lyrics = lyrics,
+                                                lyrics = effectiveLyrics,
                                                 currentTimeMs = currentTimeMs,
                                                 syncOffsetMs = effectiveLyricsOffsetMs,
                                                 isPlaying = isPlaying,
                                                 darkOverlayStyle = showDarkBg || isDoomTakeover,
+                                                activeTextColor = if (useAccentBackground) accentFg else null,
+                                                textAlign = if (playerMergeControlsToBottom) TextAlign.Center else TextAlign.Start,
                                                 onClick = onToggleLyrics,
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        horizontal = if (isCompactWidth) 12.dp else 24.dp,
+                                                        vertical = if (isCompactHeight) 4.dp else 6.dp
+                                                    )
                                             )
                                         }
                                     }
@@ -1558,6 +1542,47 @@ fun ExpressivePlayerScreen(
                                             containerColor = if (isFavorite) primaryColor.copy(alpha = 0.35f) else controlsContainerColor,
                                             contentColor = if (isFavorite) primaryColor else when { needsDarkSurfaces -> ambientControlContent; useAccentBackground -> accentFg; else -> monoFg },
                                             icon = if (isFavorite) MaterialSymbolIcon("thumb_up", filled = true) else MaterialSymbolIcon("thumb_up", filled = false)
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Sleep timer countdown pill cleanly anchored above playback controls (never over artwork)
+                            val sleepTimerActiveState by (musicViewModel?.sleepTimerActive?.collectAsState() ?: remember { mutableStateOf(false) })
+                            val sleepTimerRemainingSecondsState by (musicViewModel?.sleepTimerRemainingSeconds?.collectAsState() ?: remember { mutableStateOf(0L) })
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = sleepTimerActiveState && sleepTimerRemainingSecondsState > 0,
+                                enter = fadeIn() + slideInVertically { it / 2 },
+                                exit = fadeOut() + slideOutVertically { it / 2 },
+                                modifier = Modifier.padding(bottom = if (isCompactHeight) 8.dp else 10.dp)
+                            ) {
+                                val mins = sleepTimerRemainingSecondsState / 60
+                                val secs = sleepTimerRemainingSecondsState % 60
+                                val timerText = String.format("%02d:%02d", mins, secs)
+                                Surface(
+                                    onClick = {
+                                        HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                        onSleepTimer()
+                                    },
+                                    shape = CircleShape,
+                                    color = controlsContainerColor.copy(alpha = 0.92f),
+                                    contentColor = primaryColor
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            icon = RhythmIcons.Player.Timer,
+                                            contentDescription = null,
+                                            tint = primaryColor,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Sleep timer • $timerText",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -2631,6 +2656,9 @@ fun ExpressivePlayerScreen(
 @Composable
 private fun RhythmPlayerLyricsPanel(
     lyrics: LyricsData?,
+    originalLyrics: LyricsData? = lyrics,
+    songTitle: String? = null,
+    songArtist: String? = null,
     isLoadingLyrics: Boolean,
     onlineOnlyLyrics: Boolean,
     currentTimeMs: Long,
@@ -2798,6 +2826,17 @@ private fun RhythmPlayerLyricsPanel(
                     .fillMaxHeight(0.14f)
                     .align(Alignment.BottomCenter)
                     .background(Brush.verticalGradient(listOf(fadeColor.copy(alpha = 0f), fadeColor)))
+            )
+        }
+        if (hasLyrics) {
+            chromahub.rhythm.app.shared.presentation.components.lyrics.GeminiLyricsFloatingButton(
+                originalLyrics = originalLyrics,
+                songTitle = songTitle,
+                songArtist = songArtist,
+                onNavigateToLyricsSettings = onNavigateToLyricsSettings,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 12.dp, end = 4.dp)
             )
         }
     }

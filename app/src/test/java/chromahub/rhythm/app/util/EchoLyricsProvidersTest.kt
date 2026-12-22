@@ -99,4 +99,46 @@ class EchoLyricsProvidersTest {
         assertNotNull(parsedNeg)
         assertEquals(10250uL, parsedNeg?.text?.firstOrNull()?.start)
     }
+
+    @Test
+    fun parseKuGouSearchCandidateIdAndKey_rejectsFarDurationMismatches() {
+        val searchJson = """
+            {
+              "candidates": [
+                {"id": "999", "accesskey": "wrong_edit", "duration": 225000, "score": 99}
+              ]
+            }
+        """.trimIndent()
+        assertNull(EchoLyricsProviders.parseKuGouSearchCandidateIdAndKey(searchJson, targetDurationMs = 180000L))
+    }
+
+    @Test
+    fun parseNetEaseSearchAndLyricJson_picksClosestDurationSyncedLrc() {
+        val searchJson = """
+            {
+              "result": {
+                "songs": [
+                  {"id": 111, "duration": 210000},
+                  {"id": 222, "duration": 180500},
+                  {"id": 333, "duration": 184000}
+                ]
+              }
+            }
+        """.trimIndent()
+        assertEquals(222L, EchoLyricsProviders.parseNetEaseSearchSongId(searchJson, targetDurationMs = 180000L))
+        assertNull(EchoLyricsProviders.parseNetEaseSearchSongId(searchJson, targetDurationMs = 300000L))
+
+        val lyricJson = """
+            {
+              "lrc": {
+                "lyric": "[00:05.10]Line one\r\n[00:09.80]Line two"
+              }
+            }
+        """.trimIndent()
+        val parsed = EchoLyricsProviders.parseNetEaseLyricJson(lyricJson)
+        assertNotNull(parsed)
+        assertEquals("NetEase", parsed?.source)
+        assertEquals("[00:05.10]Line one\n[00:09.80]Line two", parsed?.syncedLyrics)
+        assertEquals("Line one\nLine two", parsed?.plainLyrics)
+    }
 }

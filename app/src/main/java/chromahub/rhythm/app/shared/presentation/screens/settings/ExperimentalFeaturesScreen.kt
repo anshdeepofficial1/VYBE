@@ -199,12 +199,149 @@ fun LabsSettingsScreen(
     val audioRoutingMode by appSettings.audioRoutingMode.collectAsState()
     var showAudioRoutingDialog by remember { mutableStateOf(false) }
 
+    val geminiEnabled by appSettings.geminiLyricsEnabled.collectAsState()
+    val geminiApiKey by appSettings.geminiLyricsApiKey.collectAsState()
+    val geminiMode by appSettings.geminiLyricsMode.collectAsState()
+    val geminiAutoConvert by appSettings.geminiLyricsAutoConvert.collectAsState()
+    val geminiRomanizeEnabled by appSettings.geminiLyricsRomanizeEnabled.collectAsState()
+    val geminiMusicDnaEnabled by appSettings.geminiMusicDnaEnabled.collectAsState()
+    val geminiMoodDjEnabled by appSettings.geminiMoodDjEnabled.collectAsState()
+    val geminiListeningSummaryEnabled by appSettings.geminiListeningSummaryEnabled.collectAsState()
+    val geminiSmartEqEnabled by appSettings.geminiSmartEqEnabled.collectAsState()
+    val hasGeminiKey = geminiApiKey.isNotBlank()
+
+    var showGeminiKeyDialog by remember { mutableStateOf(false) }
+    var showGeminiModeDialog by remember { mutableStateOf(false) }
+    var showGeminiMoodDjDialog by remember { mutableStateOf(false) }
+    var showGeminiRecapDialog by remember { mutableStateOf(false) }
+    var showGeminiSmartEqDialog by remember { mutableStateOf(false) }
+    var aiCacheBytes by remember {
+        mutableLongStateOf(chromahub.rhythm.app.infrastructure.network.VybeAiEngine.getCacheSizeBytes(context))
+    }
+
     CollapsibleHeaderScreen(
         title = context.getString(R.string.settings_labs),
         showBackButton = true,
         onBackClick = onBackClick
     ) { modifier ->
         val settingGroups = buildList {
+            // VYBE AI Lab (BYOK Google Gemini — 100% optional, works completely without a key)
+            add(
+                SettingGroup(
+                    title = context.getString(R.string.vybe_ai_section_title),
+                    items = listOf(
+                        SettingItem(
+                            icon = MaterialSymbolIcon("auto_awesome", filled = geminiEnabled && hasGeminiKey),
+                            title = context.getString(R.string.vybe_ai_enable_title),
+                            description = if (hasGeminiKey) {
+                                context.getString(R.string.vybe_ai_enable_desc)
+                            } else {
+                                context.getString(R.string.vybe_ai_optional_hint)
+                            },
+                            toggleState = geminiEnabled,
+                            onToggleChange = { enabled ->
+                                appSettings.setGeminiLyricsEnabled(enabled)
+                                if (enabled && !hasGeminiKey) {
+                                    showGeminiKeyDialog = true
+                                }
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("key"),
+                            title = context.getString(R.string.vybe_ai_api_key_title),
+                            description = if (hasGeminiKey) {
+                                context.getString(
+                                    R.string.vybe_ai_key_configured_short,
+                                    chromahub.rhythm.app.infrastructure.network.VybeAiEngine.maskApiKey(geminiApiKey)
+                                )
+                            } else {
+                                "Not configured — tap to add your Google AI Studio key"
+                            },
+                            onClick = { showGeminiKeyDialog = true }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("spellcheck"),
+                            title = context.getString(R.string.vybe_ai_mode_title),
+                            description = geminiMode.displayName,
+                            onClick = { showGeminiModeDialog = true }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("lyrics"),
+                            title = context.getString(R.string.vybe_ai_romanize_switch_title),
+                            description = context.getString(R.string.vybe_ai_romanize_switch_desc),
+                            toggleState = geminiRomanizeEnabled,
+                            onToggleChange = { appSettings.setGeminiLyricsRomanizeEnabled(it) }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("subtitles"),
+                            title = context.getString(R.string.vybe_ai_auto_convert_title),
+                            description = context.getString(R.string.vybe_ai_auto_convert_desc),
+                            toggleState = geminiAutoConvert,
+                            onToggleChange = { enabled ->
+                                appSettings.setGeminiLyricsAutoConvert(enabled)
+                                if (enabled && !hasGeminiKey) {
+                                    showGeminiKeyDialog = true
+                                } else if (enabled) {
+                                    appSettings.setGeminiLyricsEnabled(true)
+                                    appSettings.setGeminiLyricsRomanizeEnabled(true)
+                                }
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("psychology"),
+                            title = context.getString(R.string.vybe_ai_music_dna_title),
+                            description = context.getString(R.string.vybe_ai_music_dna_desc),
+                            toggleState = geminiMusicDnaEnabled,
+                            onToggleChange = { appSettings.setGeminiMusicDnaEnabled(it) }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("queue_music"),
+                            title = context.getString(R.string.vybe_ai_mood_dj_title),
+                            description = context.getString(R.string.vybe_ai_mood_dj_desc),
+                            toggleState = geminiMoodDjEnabled,
+                            onToggleChange = { appSettings.setGeminiMoodDjEnabled(it) },
+                            onClick = {
+                                if (geminiMoodDjEnabled) showGeminiMoodDjDialog = true
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("insights"),
+                            title = context.getString(R.string.vybe_ai_listening_recap_title),
+                            description = context.getString(R.string.vybe_ai_listening_recap_desc),
+                            toggleState = geminiListeningSummaryEnabled,
+                            onToggleChange = { appSettings.setGeminiListeningSummaryEnabled(it) },
+                            onClick = {
+                                if (geminiListeningSummaryEnabled) showGeminiRecapDialog = true
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("equalizer"),
+                            title = context.getString(R.string.vybe_ai_smart_eq_title),
+                            description = context.getString(R.string.vybe_ai_smart_eq_desc),
+                            toggleState = geminiSmartEqEnabled,
+                            onToggleChange = { appSettings.setGeminiSmartEqEnabled(it) },
+                            onClick = {
+                                if (geminiSmartEqEnabled) showGeminiSmartEqDialog = true
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("delete_sweep"),
+                            title = context.getString(R.string.vybe_ai_clear_cache_title),
+                            description = if (aiCacheBytes > 0L) {
+                                context.getString(R.string.vybe_ai_clear_cache_size, aiCacheBytes / 1024L)
+                            } else {
+                                context.getString(R.string.vybe_ai_clear_cache_empty)
+                            },
+                            onClick = {
+                                chromahub.rhythm.app.infrastructure.network.VybeAiEngine.clearCache(context)
+                                aiCacheBytes = chromahub.rhythm.app.infrastructure.network.VybeAiEngine.getCacheSizeBytes(context)
+                                Toast.makeText(context, "AI cache cleared", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    )
+                )
+            )
+
             add(
                 SettingGroup(
                     title = context.getString(R.string.settings_metadata_editing),
@@ -366,6 +503,92 @@ fun LabsSettingsScreen(
             appSettings = appSettings,
             context = context,
             haptic = haptic
+        )
+    }
+
+    if (showGeminiKeyDialog) {
+        chromahub.rhythm.app.shared.presentation.components.lyrics.GeminiApiKeySetupDialog(
+            onDismiss = { showGeminiKeyDialog = false }
+        )
+    }
+
+    if (showGeminiModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showGeminiModeDialog = false },
+            title = { Text(context.getString(R.string.vybe_ai_mode_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chromahub.rhythm.app.shared.data.model.GeminiRomanizationMode.entries.forEach { option ->
+                        val selected = option == geminiMode
+                        val helper = when (option) {
+                            chromahub.rhythm.app.shared.data.model.GeminiRomanizationMode.HINGLISH ->
+                                "Converts Punjabi/Hindi/regional script into natural Hinglish letters (no translation)"
+                            chromahub.rhythm.app.shared.data.model.GeminiRomanizationMode.PHONETIC_ENGLISH ->
+                                "Spells out any foreign script phonetically in English letters (no translation)"
+                            chromahub.rhythm.app.shared.data.model.GeminiRomanizationMode.DUAL_BILINGUAL ->
+                                "Shows the original script alongside the Hinglish/Latin line together"
+                            chromahub.rhythm.app.shared.data.model.GeminiRomanizationMode.MEANING_TRANSLATION ->
+                                "Translates the meaning of foreign lyrics into natural English"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    appSettings.setGeminiLyricsMode(option)
+                                    showGeminiModeDialog = false
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = option.displayName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = helper,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGeminiModeDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showGeminiMoodDjDialog) {
+        chromahub.rhythm.app.shared.presentation.components.lyrics.VybeAiMoodDjDialog(
+            onDismiss = { showGeminiMoodDjDialog = false },
+            onOpenApiKeyDialog = {
+                showGeminiMoodDjDialog = false
+                showGeminiKeyDialog = true
+            }
+        )
+    }
+
+    if (showGeminiRecapDialog) {
+        chromahub.rhythm.app.shared.presentation.components.lyrics.VybeAiListeningRecapDialog(
+            onDismiss = { showGeminiRecapDialog = false },
+            onOpenApiKeyDialog = {
+                showGeminiRecapDialog = false
+                showGeminiKeyDialog = true
+            }
+        )
+    }
+
+    if (showGeminiSmartEqDialog) {
+        chromahub.rhythm.app.shared.presentation.components.lyrics.VybeAiSmartEqDialog(
+            onDismiss = { showGeminiSmartEqDialog = false },
+            onOpenApiKeyDialog = {
+                showGeminiSmartEqDialog = false
+                showGeminiKeyDialog = true
+            }
         )
     }
 }

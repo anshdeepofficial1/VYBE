@@ -21,9 +21,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
- * Complementary open lyrics providers used by Echo Music / SimpMusic / KuGou clients:
+ * Complementary open lyrics providers used by Echo Music / SimpMusic / KuGou / NetEase clients:
  * - SimpMusic Lyrics API (YouTube videoId-matched synced LRC -> zero intro/tempo offset)
  * - KuGou Lyrics API (huge Hindi/Punjabi/Asian + global synced LRC catalog)
+ * - NetEase Cloud Music API (large duration-matched synced LRC fallback catalog)
  */
 object EchoLyricsProviders {
     private const val TAG = "EchoLyricsProviders"
@@ -110,9 +111,12 @@ object EchoLyricsProviders {
             val id = item.optStringOrNull("id") ?: continue
             val accessKey = item.optStringOrNull("accesskey") ?: continue
             val candDuration = item.optLongOrNull("duration") ?: 0L
+            if (targetDurationMs > 0L && candDuration > 0L && abs(candDuration - targetDurationMs) > 8_000L) {
+                continue
+            }
             val baseScore = item.optIntOrNull("score") ?: 0
             val durPenalty = if (targetDurationMs > 0L && candDuration > 0L) {
-                (abs(candDuration - targetDurationMs) / 200L).toInt()
+                (abs(candDuration - targetDurationMs) / 100L).toInt()
             } else {
                 0
             }
@@ -232,6 +236,93 @@ object EchoLyricsProviders {
             }
         } catch (e: Exception) {
             Log.d(TAG, "KuGou lyrics lookup skipped/failed for $keyword: ${e.message}")
+            null
+        }
+    }
+
+    internal fun parseNetEaseSearchSongId(searchJson: String, targetDurationMs: Long): Long? {
+        if (searchJson.isBlank()) return null
+        val root = parseJsonObjectOrNull(searchJson) ?: return null
+        val songs = root.get("result")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("songs")
+            ?.takeIf { it.isJsonArray }?.asJsonArray
+            ?: return null
+        if (songs.size() == 0) return null
+
+        var bestId: Long? = null
+        var bestDiff = Long.MAX_VALUE
+        for (elem in songs) {
+            val item = elem?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+            val id = item.optLongOrNull("id")?.takeIf { it > 0L } ?: continue
+            val dur = item.optLongOrNull("duration") ?: 0L
+            val diff = if (targetDurationMs > 0L && dur > 0L) abs(dur - targetDurationMs) else 15_000L
+            if (targetDurationMs > 0L && dur > 0L && diff > 8_000L) continue
+            if (diff < bestDiff) {
+                bestDiff = diff
+                bestId = id
+            }
+        }
+        return bestId
+    }
+
+    internal fun parseNetEaseLyricJson(lyricJson: String): LyricsData? {
+        if (lyricJson.isBlank()) return null
+        val root = parseJsonObjectOrNull(lyricJson) ?: return null
+        val raw = root.get("lrc")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.optStringOrNull("lyric")
+            ?.replace("\r\n", "\n")
+            ?.replace("\r", "\n")
+            ?.trim()
+            ?: return null
+        if (raw.isBlank()) return null
+        val isSynced = LyricsParser.isValidLrcFormat(raw) || SYNCED_LINE_REGEX.containsMatchIn(raw)
+        return if (isSynced) {
+            LyricsData(
+                plainLyrics = stripLrcTimestamps(raw),
+                syncedLyrics = raw,
+                wordByWordLyrics = null,
+                source = "NetEase"
+            )
+        } else {
+            LyricsData(
+                plainLyrics = raw,
+                syncedLyrics = null,
+                wordByWordLyrics = null,
+                source = "NetEase"
+            )
+        }
+    }
+
+    fun fetchNetEaseLyrics(artist: String, title: String, durationMs: Long): LyricsData? {
+        val keyword = listOf(title.trim(), artist.trim()).filter { it.isNotBlank() }.joinToString(" ")
+        if (keyword.isBlank()) return null
+        val encoded = runCatching { URLEncoder.encode(keyword, "UTF-8") }.getOrNull() ?: return null
+        val searchReq = Request.Builder()
+            .url("https://music.163.com/api/search/get?type=1&limit=6&s=$encoded")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+            .header("Referer", "https://music.163.com/")
+            .header("Accept", "application/json")
+            .build()
+        return try {
+            val songId = client.newCall(searchReq).execute().use { response ->
+                if (!response.isSuccessful) return null
+                parseNetEaseSearchSongId(response.body.string(), durationMs.coerceAtLeast(0L))
+            } ?: return null
+
+            val lyricReq = Request.Builder()
+                .url("https://music.163.com/api/song/lyric?id=$songId&lv=1&tv=-1")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
+                .header("Referer", "https://music.163.com/")
+                .header("Accept", "application/json")
+                .build()
+            client.newCall(lyricReq).execute().use { response ->
+                if (!response.isSuccessful) return null
+                parseNetEaseLyricJson(response.body.string())
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "NetEase lyrics lookup skipped/failed for $keyword: ${e.message}")
             null
         }
     }

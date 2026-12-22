@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.1",
-  "versionCode": 20001,
-  "tag": "v2.0.1",
-  "title": "VYBE 2.0.1",
-  "notes": "WHAT'S NEW IN 2.0.1\n• Seamless theme switching (no app exit on apply; launcher icon updates on leave) & toggleable Home theme banner.\n• Upgraded cinematic animations across all 8 VYBE Themes (Doom Earth-tear rift, fractal Gotham lightning, Spider-Man shooting hand + catenary silk web, Dune orbital bombs & sandstorm, Pandora vines, Galactic hyperspace & deflector shield, Winter aurora + fireworks) plus the new Wizarding Hall theme (Dec 25 – Feb 7).\n• Safer offline downloads (tick tap no longer deletes; tap-and-hold multi-select Delete confirmation) with file sizes shown across the app.\n• Polished Top Trending Audio with #1 Chart Leader spotlight & track menu, Spotify Playlist Import inside Settings & Settings Search, and compact/small-display responsive text fixes.",
+  "versionName": "2.0.2",
+  "versionCode": 20002,
+  "tag": "v2.0.2",
+  "title": "VYBE 2.0.2",
+  "notes": "WHAT'S NEW IN 2.0.2\n• Echo Music-inspired transparent inline lyrics below artwork (above song title): zero dark box/scrim strip, bold ExtraBold active line + 45% next line, 280ms upward slide/fade transitions with backward-seek reversal, Reduce Motion support, and synced-only visibility.\n• Tighter lyrics sync accuracy: SimpMusic YT-exact priority, NetEase & KuGou ±8s duration filtering, LRCLib ±3s exact / ±5s tempo-edit filtering, Apple Music/iTunes duration-aware scoring, and uninterrupted monotonic PLL frame clock.\n• New optional VYBE AI Lab (Google Gemini BYOK) in Settings → Labs (Experimental): Hinglish / Phonetic Latin / Dual-Line / English Meaning lyrics modes (cached locally, store=false), Music DNA song vibe & story, AI Mood DJ, AI Listening Insight, and AI Smart EQ Advisor. VYBE works 100% without any API key.\n• Relocated the Sleep Timer countdown pill off the center of album artwork to sit cleanly above the player controls card.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-2.0.1-githubRelease.apk",
-      "size": 34871122,
-      "sizeBytes": 34871122,
-      "sha256": "1f7ea11a267891bb5c74e20ca5c80e9aa7796edfb16f93ea830edb387800f0f8",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.1/VYBE-2.0.1-githubRelease.apk"
+      "name": "VYBE-2.0.2-githubRelease.apk",
+      "size": 34932806,
+      "sizeBytes": 34932806,
+      "sha256": "23a0aac81e25df16647e4bd9bc735c9b3f90c190b0d5a0b5f383e1795b2dcbc1",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.2/VYBE-2.0.2-githubRelease.apk"
     }
   ]
 }

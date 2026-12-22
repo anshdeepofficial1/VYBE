@@ -2767,7 +2767,10 @@ private fun LocalNavigationContent(
                 }
 
                 composable(Screen.TunerLyrics.route) {
-                    LyricsSettingsScreen(onBackClick = navigateBackOrToSettings)
+                    LyricsSettingsScreen(
+                        onBackClick = navigateBackOrToSettings,
+                        onNavigateToLabs = { navController.navigate(Screen.TunerLabs.route) }
+                    )
                 }
 
                 composable(Screen.TunerGestures.route) {
