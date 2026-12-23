@@ -1,0 +1,59 @@
+{
+  "privacy": {
+    "title": "Privacy Policy",
+    "lead": "This policy explains the data practices of the VYBE website and provides an overview of optional data flows inside the VYBE Android app.",
+    "cards": [
+      "<h3>1. Website data</h3><p>The VYBE website does not include third-party advertising trackers. Hosting and download requests may be processed by the relevant providers.</p>",
+      "<h3>2. GitHub Releases</h3><p>Download buttons query the public GitHub Releases API to resolve the newest official APK. File downloads are served directly by GitHub.</p>",
+      "<h3>3. Hosting Infrastructure</h3><p>Hosted on Vercel, which processes standard request metadata and diagnostics required to deliver the site securely under Vercel's privacy policies.</p>",
+      "<h3>4. App Permissions &amp; Services</h3><p>The Android app requests permissions solely for features you enable (reading local audio, microphone for VYBE Radar, offline download storage, or optional service connections).</p>",
+      "<h3>5. Credentials &amp; Security</h3><p>Never share passwords, tokens, or API keys in public issues. Optional external credentials live strictly in local encrypted/app storage on your device.</p>",
+      "<h3>6. Contact</h3><p>For privacy questions, open an issue on <a href=\"https://github.com/anshdeepofficial1/VYBE/issues\" target=\"_blank\" rel=\"noopener\">github.com/anshdeepofficial1/VYBE/issues</a>.</p>",
+      "<h3>7. App installation statistics</h3><p>When the app uses the installation reporting endpoint, it may submit a pseudonymous installation identifier, app version, Android SDK version and architecture. The service records first- and last-seen dates for aggregate installation counts.</p>"
+    ]
+  },
+  "terms": {
+    "title": "Terms & Conditions",
+    "lead": "These terms govern use of the VYBE project website and the official builds linked from github.com/anshdeepofficial1/VYBE.",
+    "cards": [
+      "<h3>1. License</h3><p>VYBE source code and releases follow the open-source license published in the official GitHub repository.</p>",
+      "<h3>2. Official Builds</h3><p>Official Android APKs are published strictly via GitHub Releases under anshdeepofficial1/VYBE. Third-party mirrors are outside project control.</p>",
+      "<h3>3. Third-Party Services</h3><p>Optional integrations (YouTube Music, LRCLib, BetterLyrics, Spotify, Subsonic, Jellyfin) remain independent services subject to their own terms.</p>",
+      "<h3>4. No Warranty &amp; Trademarks</h3><p>Provided on an \"as-is\" basis without warranty. Android and other trademarks remain property of their respective owners.</p>"
+    ]
+  },
+  "about": {
+    "title": "A focused Android music experience built around choice.",
+    "lead": "VYBE combines streaming discovery, on-device playback, persistent offline downloads, synchronized lyrics, VYBE Radar, Smart EQ, and cinematic themes inside Kotlin + Jetpack Compose.",
+    "cards": [
+      "<h3>Platform Roadmap</h3><p>Android 8.0+ (API 26\u201337) is available now. An iPhone version is planned for a future release; timing and availability may evolve as development progresses.</p>",
+      "<h3>Online &amp; Offline Unity</h3><p>Stream YouTube Music, Subsonic, Jellyfin, and JioSaavn, import Spotify playlists, and play local audio or private offline downloads seamlessly in one player.</p>",
+      "<h3>Native Architecture</h3><p>Written in Kotlin with Jetpack Compose, Material 3 Expressive, AndroidX Media3, hardware-accelerated shaders, and clean battery-saver fallbacks.</p>",
+      "<h3>Open Project</h3><p>Source code, release history, issue tracking and license details live on github.com/anshdeepofficial1/VYBE.</p>"
+    ]
+  },
+  "contact": {
+    "title": "The fastest path to the right place.",
+    "lead": "Use the official GitHub project channels for support, bug reports, feature requests, and source code questions. Never post passwords, tokens, or API keys in public issues.",
+    "cards": [
+      "<h3>Bug Reports</h3><p>Include VYBE version, Android version, device model, and clear steps that reproduce the issue.</p><p><a href=\"https://github.com/anshdeepofficial1/VYBE/issues/new\" target=\"_blank\" rel=\"noopener\">Report an issue &rarr;</a></p>",
+      "<h3>Feature Requests</h3><p>Open a focused issue describing the user problem, desired behavior, and how it fits VYBE.</p><p><a href=\"https://github.com/anshdeepofficial1/VYBE/issues\" target=\"_blank\" rel=\"noopener\">Request a feature &rarr;</a></p>",
+      "<h3>Source Code</h3><p>Browse Kotlin source, build configuration, release history, and licensing on GitHub.</p><p><a href=\"https://github.com/anshdeepofficial1/VYBE\" target=\"_blank\" rel=\"noopener\">Open repository &rarr;</a></p>",
+      "<h3>Installation Help</h3><p>Need help installing or choosing an APK build? Start with our troubleshooting guide.</p><p><a href=\"/help\">Open help &rarr;</a></p>"
+    ]
+  },
+  "features": {
+    "title": "Built for people who truly care how music feels.",
+    "lead": "Online streaming, local audio, offline downloads, synchronized lyrics, acoustic intelligence and deep visual theming \u2014 unified in Kotlin and Jetpack Compose.",
+    "cards": [
+      "<h3>01 \u2022 Discover &amp; Search</h3><p>Search songs, albums, artists, and curated sections through YouTube Music without needing an account, with swipeable Discover carousels and Quick Picks.</p>",
+      "<h3>02 \u2022 Streaming &amp; Account Sync</h3><p>Connect YouTube Music, Subsonic/Navidrome, Jellyfin, JioSaavn, or import Spotify playlists by link or username \u2014 while staying completely usable offline.</p>",
+      "<h3>03 \u2022 Unified Local Library</h3><p>Browse downloaded music alongside device songs, albums, artists, folders, and playlists with persistent metadata and artwork caching.</p>",
+      "<h3>04 \u2022 True Offline Downloads</h3><p>Download supported tracks and full playlists for offline listening with persistent background storage, embedded album art, and cached `.lrc` lyrics.</p>",
+      "<h3>05 \u2022 Synced Multi-Provider Lyrics</h3><p>Automatic synced lyrics via Better Lyrics (TTML syllable timing), Lyrically, duration-matched LRCLib, and YouTube transcripts \u2014 rendered cleanly below the player artwork overlay.</p>",
+      "<h3>06 \u2022 Genre-First Smart Queue</h3><p>Auto-add context queues match tracks by genre first with persistent Keep-After-Closing enabled out of the box so your queue survives restarts.</p>",
+      "<h3>07 \u2022 VYBE Radar &amp; Smart EQ</h3><p>Identify playing music cleanly through VYBE Radar and tune dynamic 10-band EQ, bass boost, virtualizer and AutoEQ profiles per audio output device.</p>",
+      "<h3>08 \u2022 Cinematic Worlds &amp; Icons</h3><p>Switch cleanly between Doctor Doom, Gotham Noir, Winter, Spider-Verse, Dune, Pandora and Galactic Empire with matching splash screens and instant home-screen launcher icons.</p>"
+    ]
+  }
+}

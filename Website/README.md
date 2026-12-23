@@ -1,19 +1,14 @@
 # VYBE Website
+The official website for VYBE Android music player. Built with the original GPL-3.0 SvelteKit website layout from [Plezy](https://github.com/edde746/plezy/tree/b3d4e66da12e340c8653c777f85aef5bb777ad97/website), adapted for VYBE on 23 December 2026.
 
-Static multi-page cinematic website for VYBE (`https://vybetune.vercel.app`). Deploy `Website/` directly as the Vercel Root Directory.
+The original layout and animations are by Plezy contributors; the VYBE screenshots, logo, metadata, copy, release resolver, app links, and support pages are VYBE-specific. No Plezy trademark assets, user reviews or services are used. See the repository's GPL-3.0 LICENSE for the license text. VYBE and Plezy are independent projects.
 
-## Design & Themes
-- Opens in the **Doctor Doom (Latverian Emerald Citadel)** cinematic atmosphere with a one-tap **Gotham Noir (Skyline, Searchlights & Rain)** switcher, plus interactive previews for Winter, Spider-Verse, Dune, Pandora, and Galactic Empire.
-- Features a transparent 3-part header with ambient synth audio toggle, vertical 7-chapter progress rail, interactive VYBE Radar visualizer, theme & launcher-icon bench, curved dark citadel EndCard, and live countdown targeting **17 December 2026 at 8:00 PM IST**.
-
-## Pages
-- `index.html` — Cinematic 7-stage scroll journey
-- `features.html` — Full VYBE v2.0.2 feature overview
-- `download.html` — Live GitHub Releases universal APK resolver
-- `countdown.html` — Relaunch countdown to Dec 17, 2026 • 8:00 PM IST
-- `changelog.html` — Release notes (synced from GitHub Releases API)
-- `help.html` — Searchable installation, lyrics, offline & queue FAQ
-- `about.html` — Project architecture & Android/iPhone roadmap
-- `contact.html` — GitHub Issues & support channels
-- `privacy.html` & `terms.html` — Legal documentation
-- `play.html` & `404.html` — Shared link handler & dark cinematic error page
+## Development
+```
+npm ci
+npm run check
+npm run build
+npm run preview
+```
+Deploy with Vercel Root Directory `Website`; the static SvelteKit output is `build`.
+Existing Vercel `api/install.js` and `api/stats.js` handlers, Android app links, Spotify callback and legacy page paths are retained.

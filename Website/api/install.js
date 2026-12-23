@@ -31,3 +31,4 @@ export default async function handler(request) {
     return json({ error: "counter_unavailable", detail: error.message }, 503);
   }
 }
+
