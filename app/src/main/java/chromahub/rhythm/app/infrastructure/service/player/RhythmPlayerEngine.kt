@@ -99,7 +99,7 @@ class RhythmPlayerEngine(
                 .build()
         }
         private const val TAG = "RhythmPlayerEngine"
-        private const val UPGRADE_CHECK_COOLDOWN_MS = 12L * 60L * 60L * 1000L
+        private const val UPGRADE_CHECK_COOLDOWN_MS = 10L * 60L * 1000L
     }
 
     private var scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -747,9 +747,11 @@ class RhythmPlayerEngine(
                                         context,
                                         appSettings.allowCellularStreaming.value
                                     )
+                                val wantsLosslessUpgrade = profile == "LOSSLESS" ||
+                                    (profile == "HIGH" && appSettings.autoHiFiLossless.value)
                                 val needsOneTimeUpgradeCheck = isOnline && when {
                                     cachedMeta == null -> true
-                                    profile == "LOSSLESS" && !cachedMeta.isLossless &&
+                                    wantsLosslessUpgrade && !cachedMeta.isLossless &&
                                         (System.currentTimeMillis() - cachedMeta.checkedAtMs > UPGRADE_CHECK_COOLDOWN_MS) -> true
                                     else -> false
                                 }

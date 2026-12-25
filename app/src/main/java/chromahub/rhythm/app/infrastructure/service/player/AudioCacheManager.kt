@@ -257,6 +257,9 @@ object AudioCacheManager {
     @Synchronized
     fun evict(key: String) {
         try {
+            if (activePlaybackKey == key) {
+                activePlaybackKey = null
+            }
             simpleCache?.removeResource(key)
         } catch (e: Exception) {
         } finally {
@@ -280,6 +283,9 @@ object AudioCacheManager {
             val preferenceKey = indexKey(trackId, profile)
             val cacheKey = prefs.getString(preferenceKey, null)
             if (!cacheKey.isNullOrBlank()) {
+                if (activePlaybackKey == cacheKey) {
+                    activePlaybackKey = null
+                }
                 runCatching { cache.removeResource(cacheKey) }
                 editor.remove(preferenceKey)
                 removed++

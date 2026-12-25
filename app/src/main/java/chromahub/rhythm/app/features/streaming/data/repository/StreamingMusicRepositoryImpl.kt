@@ -2170,6 +2170,7 @@ class StreamingMusicRepositoryImpl(
         hifiApiMisses.remove(songId)
         echoMisses.remove(songId)
         jioSaavnMisses.remove(songId)
+        qobuzClient.resetHealth()
         arcodHiFiClient.resetHealth()
         hiFiApiClient.resetAll(HiFiApiClient.parseConfiguredUrls(appSettings.customHiFiApiUrls.value))
         listOf(
@@ -5314,7 +5315,7 @@ class StreamingMusicRepositoryImpl(
 
         val metadata = resolveExternalTrackMetadataEntry(songId) ?: return null
         val lookupSong = buildLookupSong(songId, metadata)
-        val verified = withTimeoutOrNull(10_500L) {
+        val verified = withTimeoutOrNull(14_000L) {
             runCatching {
                 arcodHiFiClient.resolve(
                     song = lookupSong,

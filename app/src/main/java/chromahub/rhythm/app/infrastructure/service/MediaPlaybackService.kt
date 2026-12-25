@@ -2477,16 +2477,19 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
 
         val positionMs = player.currentPosition.coerceAtLeast(0L)
         val resumePlayback = player.playWhenReady
-        player.pause()
+        // Stop (not just pause) so ExoPlayer releases any open CacheDataSource reader handle
+        // before SimpleCache evicts the stale lossy span for this track.
+        player.stop()
         streamingRecoveryStates.remove(item.mediaId)
 
         val repository = chromahub.rhythm.app.features.streaming.di.StreamingMusicModule
             .provideStreamingMusicRepository(applicationContext)
         if (!alreadyRefreshed) {
             repository.forceRefreshStreamingSource(item.mediaId)
-            chromahub.rhythm.app.infrastructure.service.player.AudioCacheManager
-                .evictTrack(applicationContext, item.mediaId)
         }
+        chromahub.rhythm.app.infrastructure.service.player.AudioCacheManager.setActivePlaybackKey(null)
+        chromahub.rhythm.app.infrastructure.service.player.AudioCacheManager
+            .evictTrack(applicationContext, item.mediaId)
         if (::rhythmPlayerEngine.isInitialized) {
             rhythmPlayerEngine.cancelPendingTransitionForRefresh()
         }

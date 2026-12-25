@@ -125,6 +125,11 @@ class QobuzClient(
 
     fun isConfigured(): Boolean = configuredCredentials().isNotEmpty()
 
+    fun resetHealth() {
+        deadUntil.clear()
+        lastFailedAt.clear()
+    }
+
     /** Stable, non-secret marker used to invalidate misses when account settings change. */
     fun configurationFingerprint(): Int = configuredCredentials()
         .map(Credentials::healthKey)

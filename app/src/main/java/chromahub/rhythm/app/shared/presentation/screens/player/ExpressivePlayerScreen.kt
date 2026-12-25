@@ -193,6 +193,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.core.net.toUri
+import chromahub.rhythm.app.util.resize
 import chromahub.rhythm.app.util.windowScreenWidthDp
 import chromahub.rhythm.app.util.windowScreenHeightDp
 
@@ -1080,8 +1081,14 @@ fun ExpressivePlayerScreen(
                     label = "canvasArtworkTransition"
                 ) { artworkUri ->
                     Box(modifier = modifier.fillMaxSize()) {
+                        val blurBackdropUrl = artworkUri?.toString()?.resize(600, 600) ?: artworkUri?.toString()
                         AsyncImage(
-                            model = ImageRequest.Builder(context).data(artworkUri).size(128, 128).build(),
+                            model = ImageRequest.Builder(context)
+                                .data(if (artworkUri?.scheme == "http" || artworkUri?.scheme == "https") blurBackdropUrl else artworkUri)
+                                .size(128, 128)
+                                .memoryCacheKey("${artworkUri}_blur128")
+                                .diskCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                                .build(),
                             contentDescription = null, contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().blur(150.dp)
                         )
@@ -1102,10 +1109,22 @@ fun ExpressivePlayerScreen(
                                 drawRect(brush = brush, blendMode = BlendMode.DstIn)
                             }
                         ) {
-                            AsyncImage(model = ImageRequest.Builder(context).data(artworkUri).crossfade(150)
-                                .memoryCacheKey(artworkUri.toString()).diskCacheKey(artworkUri.toString()).build(),
-                                contentDescription = null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize())
+                            val sharpBackdropData: Any? = if (artworkUri?.scheme == "http" || artworkUri?.scheme == "https") {
+                                artworkUri.toString().resize(1024, 1024) ?: artworkUri
+                            } else {
+                                artworkUri
+                            }
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(sharpBackdropData)
+                                    .crossfade(150)
+                                    .memoryCacheKey("${sharpBackdropData}_backdrop_full")
+                                    .diskCacheKey(sharpBackdropData.toString())
+                                    .build(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
                             if (canvasArtwork?.preferredAnimationUrl != null) {
                                 CanvasArtworkPlayer(primaryUrl = canvasArtwork.animated, fallbackUrl = canvasArtwork.videoUrl, isPlaying = isPlaying, alwaysPlay = true, modifier = Modifier.fillMaxSize())
                             }

@@ -535,6 +535,7 @@ fun LocalNavigation(
     val playlists by viewModel.playlists.collectAsState()
     val currentSong by viewModel.currentSong.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val progressState = viewModel.progress.collectAsState()
     val isShuffleEnabled by viewModel.isShuffleEnabled.collectAsState()
     val repeatMode by viewModel.repeatMode.collectAsState()
     val isFavorite by viewModel.isFavorite.collectAsState()
@@ -871,7 +872,7 @@ fun LocalNavigation(
                     currentSong = currentSong,
                     currentRoute = currentRoute,
                     isPlaying = isPlaying,
-                    progress = { viewModel.progress.value },
+                    progress = { progressState.value },
                     onPlayPause = onPlayPause,
                     onPlayerClick = onPlayerClick,
                     onSkipNext = onSkipNext,
@@ -969,7 +970,7 @@ fun LocalNavigation(
                 currentSong = currentSong,
                 currentRoute = currentRoute,
                 isPlaying = isPlaying,
-                progress = { viewModel.progress.value },
+                progress = { progressState.value },
                 onPlayPause = onPlayPause,
                 onPlayerClick = onPlayerClick,
                 onSkipNext = onSkipNext,

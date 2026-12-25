@@ -1314,6 +1314,16 @@ private fun WinterEffectOverlay(
             cal.get(java.util.Calendar.DAY_OF_MONTH) in 20..27
     }
     val showSanta = isChristmasSeason || previewBoostRemainingSec > 0f
+    val winterStars = remember {
+        val rng = Random(20261230)
+        List(18) { idx ->
+            Triple(
+                rng.nextFloat() * 0.94f + 0.03f,
+                rng.nextFloat() * 0.36f + 0.03f,
+                (1.2f + rng.nextFloat() * 2.2f) to (idx * 0.85f)
+            )
+        }
+    }
     val auroraPath = remember { Path() }
     val sleighPath = remember { Path() }
 
@@ -1323,6 +1333,31 @@ private fun WinterEffectOverlay(
         val primaryFlakeColor = if (isLightBackground) Color(0xFF0284C7) else Color.White
         val iceFlakeColor = if (isLightBackground) Color(0xFF38BDF8) else Color(0xFFB3E5FC)
         val lightAlphaBoost = if (isLightBackground) 0.72f else 1.0f
+
+        // Twinkling upper-sky winter starfield & faint constellation links
+        if (!isLightBackground) {
+            winterStars.forEachIndexed { idx, (sxFrac, syFrac, speedAndPhase) ->
+                val (twinkleFreq, phase) = speedAndPhase
+                val tw = 0.25f + 0.75f * abs(sin(t * twinkleFreq + phase))
+                val pt = Offset(sxFrac * size.width, syFrac * size.height)
+                val starR = (if (idx % 4 == 0) 2.2f else 1.3f).dp.toPx()
+                val tint = if (idx % 5 == 0) Color(0xFFFFECB3) else Color(0xFFE0F2FE)
+                drawCircle(color = tint.copy(alpha = 0.42f * tw), radius = starR * 2.1f, center = pt)
+                drawCircle(color = Color.White.copy(alpha = 0.78f * tw), radius = starR, center = pt)
+                if (idx % 4 == 0 && idx + 1 < winterStars.size) {
+                    val next = winterStars[idx + 1]
+                    val nextPt = Offset(next.first * size.width, next.second * size.height)
+                    if (abs(pt.x - nextPt.x) < size.width * 0.24f) {
+                        drawLine(
+                            color = Color(0xFFBAE6FD).copy(alpha = 0.08f + 0.08f * tw),
+                            start = pt,
+                            end = nextPt,
+                            strokeWidth = 0.8.dp.toPx()
+                        )
+                    }
+                }
+            }
+        }
 
         // Glowing Winter Full Moon halo in the upper sky
         val moonCenter = Offset(size.width * 0.80f, size.height * 0.14f)
@@ -1447,13 +1482,92 @@ private fun WinterEffectOverlay(
             )
         }
 
-        // Flying Santa Claus + Reindeer Sleigh crossing the sky during Christmas season (Dec 20–27) or preview burst!
+        // Periodic pulsing 6-point frost crystal halo ring (alternates independently of Santa)
+        val haloPeriod = 14.0f
+        val haloElapsed = (t + 5.0f) % haloPeriod
+        if (haloElapsed < 3.6f) {
+            val hp = haloElapsed / 3.6f
+            val haloFade = sin(hp * PI.toFloat()).coerceIn(0f, 1f) * (if (isLightBackground) 0.28f else 0.40f)
+            val haloCenter = Offset(size.width * 0.22f, size.height * 0.20f)
+            val haloRadius = (18f + 56f * hp).dp.toPx()
+            val haloColor = if (isLightBackground) Color(0xFF0284C7) else Color(0xFFBAE6FD)
+            drawCircle(
+                color = haloColor.copy(alpha = haloFade * 0.55f),
+                radius = haloRadius,
+                center = haloCenter,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            rotate(degrees = t * 18f, pivot = haloCenter) {
+                for (a in 0 until 6) {
+                    val rad = a * (PI.toFloat() / 3f)
+                    val ix = haloCenter.x + cos(rad) * (haloRadius * 0.42f)
+                    val iy = haloCenter.y + sin(rad) * (haloRadius * 0.42f)
+                    val ox = haloCenter.x + cos(rad) * (haloRadius * 1.04f)
+                    val oy = haloCenter.y + sin(rad) * (haloRadius * 1.04f)
+                    drawLine(
+                        color = haloColor.copy(alpha = haloFade),
+                        start = Offset(ix, iy),
+                        end = Offset(ox, oy),
+                        strokeWidth = 1.1.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+
+        // Warm drifting Christmas lanterns / glowing bokeh ornaments along the edges (Dec 20–27)
+        if (isChristmasSeason) {
+            val ornamentColors = listOf(
+                Color(0xFFEF4444),
+                Color(0xFFFFCA28),
+                Color(0xFF22C55E),
+                Color(0xFFF59E0B),
+                Color(0xFF38BDF8)
+            )
+            for (oIdx in 0 until 6) {
+                val laneX = if (oIdx % 2 == 0) 0.06f + (oIdx / 2) * 0.08f else 0.78f + (oIdx / 2) * 0.08f
+                val riseCycle = (t * (0.036f + oIdx * 0.006f) + oIdx * 0.17f) % 1f
+                val ox = (laneX + sin(t * 0.9f + oIdx * 1.4f) * 0.022f) * size.width
+                val oy = (0.94f - riseCycle * 0.72f) * size.height
+                val oFade = sin(riseCycle * PI.toFloat()).coerceIn(0f, 1f) * (if (isLightBackground) 0.55f else 0.78f)
+                val oColor = ornamentColors[oIdx % ornamentColors.size]
+                val oR = (5.5f + (oIdx % 3) * 1.6f).dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(oColor.copy(alpha = oFade * 0.42f), Color.Transparent),
+                        center = Offset(ox, oy),
+                        radius = oR * 2.8f
+                    ),
+                    radius = oR * 2.8f,
+                    center = Offset(ox, oy)
+                )
+                drawCircle(
+                    color = oColor.copy(alpha = oFade * 0.85f),
+                    radius = oR,
+                    center = Offset(ox, oy)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = oFade * 0.55f),
+                    radius = oR * 0.34f,
+                    center = Offset(ox - oR * 0.30f, oy - oR * 0.30f)
+                )
+                drawRect(
+                    color = Color(0xFFFFD54F).copy(alpha = oFade * 0.90f),
+                    topLeft = Offset(ox - oR * 0.36f, oy - oR * 1.24f),
+                    size = Size(oR * 0.72f, oR * 0.34f)
+                )
+            }
+        }
+
+        // Flying Santa Claus + Reindeer Sleigh crossing the sky strictly once every 30s (Dec 20–27) or preview burst
         if (showSanta) {
-            val flyPeriod = 15.0f
+            val flyPeriod = 30.0f
+            val flyDuration = 6.5f
             val effectiveCycle = if (previewBoostRemainingSec > 0f) {
                 ((3.5f - previewBoostRemainingSec) / 3.5f).coerceIn(0f, 1f)
             } else {
-                (t % flyPeriod) / 7.5f // Visible for 7.5s, calm sky for 7.5s
+                val periodElapsed = t % flyPeriod
+                if (periodElapsed <= flyDuration) periodElapsed / flyDuration else -1f
             }
             if (effectiveCycle in 0f..1f) {
                 drawSantaSleighFlyby(

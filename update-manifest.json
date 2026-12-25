@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.3",
-  "versionCode": 20003,
-  "tag": "v2.0.3",
-  "title": "VYBE 2.0.3",
-  "notes": "WHAT'S NEW IN 2.0.3\n\nChristmas & Winter Upgrades\n- Flying Santa Claus & reindeer sleigh (with Rudolph's glowing red nose and golden stardust trail) appears periodically across the sky during Christmas season (Dec 20-27) and on preview.\n- Rich winter sky all season long: glowing full moon, 3-layer Northern Lights aurora, shooting frost comets, drifting ice orbs, and crystal snowflakes.\n\nFestival Side Lights Fixed\n- Fixed the bug where active seasonal themes hid top fairy lights, side garlands, ornaments, and bottom snow.\n- Added separate toggles inside Settings -> Festive Theme for Top Fairy Lights, Side Garland & Ornaments, Bottom Snow Drift, and Falling Snowfall.\n- New Year dates (Dec 31 - Jan 3) now trigger properly with festive lights.\n\nDoomsday Colliding Earths\n- Replaced the split/rift effect with two detailed colliding Earths featuring oceans, continents, clouds, atmospheric rim glow, plasma seam, and expanding shockwave rings.\n\nVYBE Radar & History\n- Fixed duplicate-looking action labels: buttons now clearly show From Start and From mm:ss (or Play Now) and always start accurately from 0:00 or the matched timestamp.\n- Added a persistent newest-first Radar History list with a small history icon right beside VYBE Radar in Search, the in-app Radar sheet, and the floating overlay.\n\nDiscover Features & Settings Search\n- Added rotating search tips, quick-access chips (Feature Guide, AI Lab, Spotify Import, Live Lyrics, Themes, Smart EQ), and a one-tap Discover VYBE Features guide inside Settings.",
+  "versionName": "2.0.4",
+  "versionCode": 20004,
+  "tag": "v2.0.4",
+  "title": "VYBE 2.0.4",
+  "notes": "WHAT'S NEW IN 2.0.4\n\n- Live Mini-Player Progress: Fixed the minimized bottom player progress bar staying frozen during playback and jumping only on pause — it now updates smoothly in real time.\n- Sharp Artwork on Reopen: Fixed song thumbnails and player artwork turning blurry after reopening by isolating thumbnail and palette-extraction decodes from full-resolution cache keys.\n- Hi-Res & Lossless Refresh Fix: Refreshing a track now stops playback to release stale cached spans, resets provider cooldowns including Qobuz, gives Hi-Res probes more breathing room, and lowers the upgrade-check cooldown from 12 hours to 10 minutes (including High + Auto Hi-Fi).\n- Santa Frequency & Winter Variety: Santa Claus sleigh flyby now appears strictly once every 30 seconds instead of every 15 seconds, joined by a twinkling starfield constellation, pulsing frost-crystal halo ring, and rising glowing Christmas ornaments.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-2.0.3-githubRelease.apk",
+      "name": "VYBE-2.0.4-githubRelease.apk",
       "size": 34947818,
       "sizeBytes": 34947818,
-      "sha256": "198f638859f0b83c665632576c0ea143d92b908129828b12c0bfdf56385d3764",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.3/VYBE-2.0.3-githubRelease.apk"
+      "sha256": "165fd17c46f485366aeb2e68c4d6b02798289631eb3f7b15899b3d93f1151243",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.4/VYBE-2.0.4-githubRelease.apk"
     }
   ]
 }

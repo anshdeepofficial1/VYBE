@@ -5,6 +5,8 @@
 
 package chromahub.rhythm.app.activities
 
+import chromahub.rhythm.app.util.resize
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -248,9 +250,19 @@ class MainActivity : AppCompatActivity() {
                         withContext(Dispatchers.IO) {
                             try {
                                 val imageLoader = coil.Coil.imageLoader(mainActivityContext)
+                                val extractionArtworkData = if (
+                                    activeArtworkUri.startsWith("http://", ignoreCase = true) ||
+                                    activeArtworkUri.startsWith("https://", ignoreCase = true)
+                                ) {
+                                    activeArtworkUri.resize(600, 600) ?: activeArtworkUri
+                                } else {
+                                    activeArtworkUri
+                                }
                                 val request = coil.request.ImageRequest.Builder(mainActivityContext)
-                                    .data(activeArtworkUri)
+                                    .data(extractionArtworkData)
                                     .size(128)
+                                    .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+                                    .diskCachePolicy(coil.request.CachePolicy.READ_ONLY)
                                     .allowHardware(false)
                                     .build()
                                 val result = imageLoader.execute(request)

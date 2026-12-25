@@ -149,13 +149,11 @@ object ImageUtils {
         placeholder(R.drawable.vybe_song_placeholder)
         error(R.drawable.vybe_song_placeholder)
         
-        // Add memory caching with a safe key
-        val safeKey = when {
-            data != null -> try { data.toString() } catch (e: Exception) { "default_key" }
-            !name.isNullOrBlank() -> name
-            else -> "default_key"
+        // Let Coil's natural keyer + target size distinguish cached bitmaps so a small decode
+        // never overwrites full-resolution artwork in memory cache.
+        if (data == null && !name.isNullOrBlank()) {
+            memoryCacheKey(name)
         }
-        memoryCacheKey(safeKey)
         
         // Optimize cache policies for better performance
         networkCachePolicy(coil.request.CachePolicy.ENABLED)
@@ -197,10 +195,25 @@ object ImageUtils {
         return try {
             val isRemote = uri.scheme == "http" || uri.scheme == "https"
             if (isRemote) {
-                val highResolutionUrl = uri.toString().resize(maxSize, maxSize) ?: uri.toString()
+                val requestUrl = if (maxSize >= 512) {
+                    uri.toString().resize(maxSize, maxSize) ?: uri.toString()
+                } else {
+                    // For small decodes (e.g. palette extraction), fetch the standard sharp URL
+                    // so we reuse Coil's disk cache without storing tiny thumbnails under the artwork key.
+                    uri.toString().resize(600, 600) ?: uri.toString()
+                }
+                val isThumbnailSample = maxSize < 512
                 val request = ImageRequest.Builder(context)
-                    .data(highResolutionUrl)
-                    .memoryCacheKey(highResolutionUrl)
+                    .data(requestUrl)
+                    .memoryCacheKey("${requestUrl}__sample_${maxSize}")
+                    .memoryCachePolicy(
+                        if (isThumbnailSample) coil.request.CachePolicy.DISABLED
+                        else coil.request.CachePolicy.ENABLED
+                    )
+                    .diskCachePolicy(
+                        if (isThumbnailSample) coil.request.CachePolicy.READ_ONLY
+                        else coil.request.CachePolicy.ENABLED
+                    )
                     .size(maxSize)
                     .crossfade(false)
                     .allowHardware(false)
@@ -212,7 +225,7 @@ object ImageUtils {
                 }
                 val bytes = (result.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
                     ?: run {
-                        val url = java.net.URL(highResolutionUrl)
+                        val url = java.net.URL(requestUrl)
                         val peekOpts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         val conn = url.openConnection()
                         conn.connectTimeout = 3000
