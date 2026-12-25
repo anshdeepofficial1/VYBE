@@ -47,19 +47,19 @@ object FestiveThemeEngine {
         val day = calendar.get(Calendar.DAY_OF_MONTH)
         
         return when {
-            // Christmas period: December 15 - December 31
-            month == Calendar.DECEMBER && day in 15..31 -> FestiveThemeType.CHRISTMAS
-            
-            // New Year period: December 31 - January 3
-            (month == Calendar.DECEMBER && day == 31) || 
+            // New Year period: December 31 - January 3 (checked before Dec 15..30 Christmas range)
+            (month == Calendar.DECEMBER && day == 31) ||
             (month == Calendar.JANUARY && day in 1..3) -> FestiveThemeType.NEW_YEAR
-            
+
+            // Christmas period: December 15 - December 30
+            month == Calendar.DECEMBER && day in 15..30 -> FestiveThemeType.CHRISTMAS
+
             // Halloween: October 25 - October 31
             month == Calendar.OCTOBER && day in 25..31 -> FestiveThemeType.HALLOWEEN
-            
+
             // Valentine's Day: February 10 - February 14
             month == Calendar.FEBRUARY && day in 10..14 -> FestiveThemeType.VALENTINES
-            
+
             else -> FestiveThemeType.NONE
         }
     }

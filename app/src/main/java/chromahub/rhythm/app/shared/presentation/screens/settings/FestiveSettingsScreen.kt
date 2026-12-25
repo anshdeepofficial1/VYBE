@@ -47,6 +47,10 @@ fun FestiveSettingsScreen(
     val festiveType by appSettings.festiveThemeType.collectAsState()
     val festiveIntensity by appSettings.festiveThemeIntensity.collectAsState()
     val festiveAutoDetect by appSettings.festiveThemeAutoDetect.collectAsState()
+    val showTopLights by appSettings.festiveShowTopLights.collectAsState()
+    val showSideGarland by appSettings.festiveShowSideGarland.collectAsState()
+    val showBottomSnow by appSettings.festiveShowBottomSnow.collectAsState()
+    val showSnowfall by appSettings.festiveShowSnowfall.collectAsState()
 
     CollapsibleHeaderScreen(
         title = stringResource(R.string.settings_exp_festive_theme),
@@ -228,6 +232,69 @@ fun FestiveSettingsScreen(
                                 text = stringResource(R.string.settings_adjust_festive_decorations),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(24.dp)) }
+
+                item {
+                    Text(
+                        text = "Decorations",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                    )
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column {
+                            FestiveSettingRow(
+                                icon = MaterialSymbolIcon("lightbulb"),
+                                title = "Top Fairy Lights",
+                                description = "Glowing blinking lights strung across the top edge",
+                                checked = showTopLights,
+                                onCheckedChange = { appSettings.setFestiveShowTopLights(it) }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                            )
+                            FestiveSettingRow(
+                                icon = MaterialSymbolIcon("park"),
+                                title = "Side Garland & Ornaments",
+                                description = "Hanging ornaments, candy canes & festive lights on both sides",
+                                checked = showSideGarland,
+                                onCheckedChange = { appSettings.setFestiveShowSideGarland(it) }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                            )
+                            FestiveSettingRow(
+                                icon = MaterialSymbolIcon("landscape"),
+                                title = "Bottom Snow Drift",
+                                description = "Soft settled snow along the bottom edge",
+                                checked = showBottomSnow,
+                                onCheckedChange = { appSettings.setFestiveShowBottomSnow(it) }
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                            )
+                            FestiveSettingRow(
+                                icon = MaterialSymbolIcon("ac_unit"),
+                                title = "Falling Snowfall",
+                                description = "Gentle falling snowflakes across the screen",
+                                checked = showSnowfall,
+                                onCheckedChange = { appSettings.setFestiveShowSnowfall(it) }
                             )
                         }
                     }

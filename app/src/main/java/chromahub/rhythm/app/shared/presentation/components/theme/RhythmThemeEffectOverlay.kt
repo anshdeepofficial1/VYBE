@@ -367,10 +367,8 @@ private fun DoomGlitchOverlay(
     val gasClouds = remember { mutableStateListOf<DoomGasCloud>() }
     val doomParticles = remember { mutableStateListOf<DoomEnergyParticle>() }
     val scratchPath = remember { Path() }
-    val riftVoidPath = remember { Path() }
-    val riftEdgeLeftPath = remember { Path() }
-    val riftEdgeRightPath = remember { Path() }
-    val crackPath = remember { Path() }
+    val planetClipPath = remember { Path() }
+    val continentPath = remember { Path() }
     val arcPath = remember { Path() }
 
     DisposableEffect(context, armGlobalTriggers) {
@@ -627,19 +625,15 @@ private fun DoomGlitchOverlay(
                 )
             }
 
-            // Earth-ripping / dimensional tear fissure across the screen
-            drawDoomDimensionalRift(
+            // Doomsday Incursion: two richly detailed Earths colliding with plasma shockwaves
+            drawDoomIncursionCollision(
                 progress = burstProgress,
                 burstIntensity = burstIntensity,
                 elapsedSec = elapsedSec,
                 burstSeed = burstSeed,
-                sliceStep = sliceStep,
-                riftVoidPath = riftVoidPath,
-                riftEdgeLeftPath = riftEdgeLeftPath,
-                riftEdgeRightPath = riftEdgeRightPath,
-                crackPath = crackPath,
-                arcPath = arcPath,
-                shardPath = scratchPath
+                planetClipPath = planetClipPath,
+                continentPath = continentPath,
+                arcPath = arcPath
             )
         }
 
@@ -681,249 +675,406 @@ private fun DoomGlitchOverlay(
     }
 }
 
-private fun DrawScope.drawDoomDimensionalRift(
+private fun DrawScope.drawDoomIncursionCollision(
     progress: Float,
     burstIntensity: Float,
     elapsedSec: Float,
     burstSeed: Long,
-    sliceStep: Int,
-    riftVoidPath: Path,
-    riftEdgeLeftPath: Path,
-    riftEdgeRightPath: Path,
-    crackPath: Path,
-    arcPath: Path,
-    shardPath: Path
+    planetClipPath: Path,
+    continentPath: Path,
+    arcPath: Path
 ) {
-    // Fast rip open (0.04..0.28), hold violently pulsing (0.28..0.68), snap shut (0.68..0.98)
-    val openRaw = when {
-        progress < 0.04f -> 0f
-        progress < 0.28f -> {
-            val u = (progress - 0.04f) / 0.24f
-            1f - (1f - u) * (1f - u) * (1f - u)
-        }
-        progress < 0.68f -> 1f + 0.08f * sin((progress - 0.28f) * 28f)
-        progress < 0.98f -> {
-            val u = (progress - 0.68f) / 0.30f
-            (1f - u * u).coerceAtLeast(0f)
-        }
+    val visAlpha = when {
+        progress < 0.06f -> (progress / 0.06f)
+        progress < 0.80f -> 1f
+        progress < 0.99f -> (1f - (progress - 0.80f) / 0.19f).coerceAtLeast(0f)
         else -> 0f
-    }.coerceIn(0f, 1.15f)
-    if (openRaw <= 0.02f) return
+    }.coerceIn(0f, 1f) * burstIntensity.coerceIn(0f, 1f)
+    if (visAlpha <= 0.015f) return
 
-    val rng = Random(burstSeed xor 0xD00A7EA2L)
-    val slantX = (rng.nextFloat() - 0.5f) * size.width * 0.24f
-    val centerX = size.width * (0.42f + rng.nextFloat() * 0.16f)
-    val startY = size.height * (0.04f + rng.nextFloat() * 0.06f)
-    val endY = size.height * (0.90f + rng.nextFloat() * 0.06f)
-    val epicenter = Offset(centerX, (startY + endY) * 0.48f)
+    val minDim = size.minDimension.coerceAtLeast(1f)
+    val collisionCenter = Offset(size.width * 0.5f, size.height * 0.44f)
 
-    // Shockwave energy ring radiating as the earth splits
-    val waveProgress = ((progress - 0.06f) / 0.55f).coerceIn(0f, 1f)
-    if (waveProgress in 0.01f..0.98f) {
-        val maxRingR = size.maxDimension * 0.62f
-        val ringR = maxRingR * (1f - (1f - waveProgress) * (1f - waveProgress))
-        val ringAlpha = ((1f - waveProgress) * 0.48f * burstIntensity).coerceIn(0f, 0.55f)
-        drawCircle(
-            color = Color(0xFF00E676).copy(alpha = ringAlpha),
-            radius = ringR,
-            center = epicenter,
-            style = Stroke(width = (3.8f * (1f - waveProgress) + 1.2f).dp.toPx())
-        )
-        drawCircle(
-            color = Color(0xFFB9F6CA).copy(alpha = ringAlpha * 0.7f),
-            radius = (ringR * 0.94f).coerceAtLeast(1f),
-            center = epicenter,
-            style = Stroke(width = 1.2.dp.toPx())
-        )
-    }
-
-    // Build jagged tectonic fissure spine and opposing torn lips
-    val steps = 18
-    val maxHalfWidth = size.width * 0.072f * openRaw
-    val leftPts = ArrayList<Offset>(steps + 1)
-    val rightPts = ArrayList<Offset>(steps + 1)
-    val spinePts = ArrayList<Offset>(steps + 1)
-    for (i in 0..steps) {
-        val frac = i / steps.toFloat()
-        val taper = sin(frac * PI.toFloat()).let { it * it }.coerceIn(0f, 1f)
-        val jag = if (i == 0 || i == steps) 0f else (rng.nextFloat() - 0.5f) * size.width * 0.085f
-        val sx = centerX + slantX * (frac - 0.5f) + jag
-        val sy = startY + (endY - startY) * frac
-        val asymL = 0.72f + rng.nextFloat() * 0.58f
-        val asymR = 0.72f + rng.nextFloat() * 0.58f
-        val hwL = maxHalfWidth * taper * asymL
-        val hwR = maxHalfWidth * taper * asymR
-        spinePts.add(Offset(sx, sy))
-        leftPts.add(Offset(sx - hwL, sy))
-        rightPts.add(Offset(sx + hwR, sy))
-    }
-
-    // Torn obsidian earth crust lips flanking the void
-    val crustBand = 12.dp.toPx() * openRaw.coerceAtMost(1f)
-    riftVoidPath.reset()
-    riftEdgeLeftPath.reset()
-    riftEdgeRightPath.reset()
-
-    riftVoidPath.moveTo(leftPts[0].x, leftPts[0].y)
-    for (i in 1..steps) riftVoidPath.lineTo(leftPts[i].x, leftPts[i].y)
-    for (i in steps downTo 0) riftVoidPath.lineTo(rightPts[i].x, rightPts[i].y)
-    riftVoidPath.close()
-
-    riftEdgeLeftPath.moveTo(leftPts[0].x, leftPts[0].y)
-    for (i in 1..steps) riftEdgeLeftPath.lineTo(leftPts[i].x, leftPts[i].y)
-    for (i in steps downTo 0) {
-        val taper = sin((i / steps.toFloat()) * PI.toFloat())
-        riftEdgeLeftPath.lineTo(leftPts[i].x - crustBand * (0.5f + 0.8f * taper), leftPts[i].y)
-    }
-    riftEdgeLeftPath.close()
-
-    riftEdgeRightPath.moveTo(rightPts[0].x, rightPts[0].y)
-    for (i in 1..steps) riftEdgeRightPath.lineTo(rightPts[i].x, rightPts[i].y)
-    for (i in steps downTo 0) {
-        val taper = sin((i / steps.toFloat()) * PI.toFloat())
-        riftEdgeRightPath.lineTo(rightPts[i].x + crustBand * (0.5f + 0.8f * taper), rightPts[i].y)
-    }
-    riftEdgeRightPath.close()
-
-    val glowAlpha = (0.72f * burstIntensity * openRaw.coerceAtMost(1f)).coerceIn(0f, 0.85f)
-
-    // Wide Latverian emerald bloom spilling from the split ground
+    // Deep cosmic backdrop veil so both planetary spheres pop clearly
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF00E676).copy(alpha = glowAlpha * 0.44f),
-                Color(0xFF00C853).copy(alpha = glowAlpha * 0.18f),
+                Color(0xFF020C08).copy(alpha = 0.56f * visAlpha),
+                Color(0xFF030A14).copy(alpha = 0.34f * visAlpha),
                 Color.Transparent
             ),
-            center = epicenter,
-            radius = (size.width * 0.72f * openRaw.coerceAtLeast(0.4f))
+            center = collisionCenter,
+            radius = minDim * 0.95f
         ),
-        radius = size.width * 0.72f * openRaw.coerceAtLeast(0.4f),
-        center = epicenter
+        radius = minDim * 0.95f,
+        center = collisionCenter
     )
 
-    // Secondary jagged earth-fracture veins radiating out from the main tear
-    val crackAlpha = (0.85f * burstIntensity * openRaw.coerceAtMost(1f)).coerceIn(0f, 0.90f)
-    val crackReach = size.width * 0.36f * (0.35f + 0.65f * openRaw.coerceAtMost(1f))
-    val branchIndices = intArrayOf(3, 5, 7, 9, 11, 13, 15)
-    for (b in branchIndices.indices) {
-        val pIdx = branchIndices[b]
-        val side = if (b % 2 == 0) -1f else 1f
-        val anchor = if (side < 0f) leftPts[pIdx] else rightPts[pIdx]
-        var cx = anchor.x
-        var cy = anchor.y
-        crackPath.reset()
-        crackPath.moveTo(cx, cy)
-        val segs = 4 + (b % 2)
-        for (s in 1..segs) {
-            cx += side * (crackReach / segs) * (0.6f + rng.nextFloat() * 0.8f)
-            cy += (rng.nextFloat() - 0.42f) * size.height * 0.068f
-            crackPath.lineTo(cx, cy)
-        }
-        drawPath(
-            path = crackPath,
-            color = Color(0xFF04140B).copy(alpha = crackAlpha * 0.82f),
-            style = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Miter)
-        )
-        drawPath(
-            path = crackPath,
-            color = Color(0xFF00E676).copy(alpha = crackAlpha * 0.72f),
-            style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Miter)
-        )
-        drawPath(
-            path = crackPath,
-            color = Color(0xFFCCFF90).copy(alpha = crackAlpha * 0.88f),
-            style = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Miter)
+    // Crisp starfield twinkling behind the two worlds
+    val starRng = Random(burstSeed xor 0x57A12026L)
+    for (s in 0 until 36) {
+        val sx = starRng.nextFloat() * size.width
+        val sy = starRng.nextFloat() * size.height * 0.88f
+        val baseR = (0.7f + starRng.nextFloat() * 1.4f).dp.toPx()
+        val twinkle = 0.4f + 0.6f * abs(sin(elapsedSec * (2.2f + s * 0.15f) + s))
+        drawCircle(
+            color = Color(0xFFE6FFF5).copy(alpha = (visAlpha * twinkle * 0.68f).coerceIn(0f, 0.72f)),
+            radius = baseR,
+            center = Offset(sx, sy)
         )
     }
 
-    // Torn obsidian earth crust borders along both lips
-    val crustColor = Color(0xFF050F09).copy(alpha = (0.86f * openRaw.coerceAtMost(1f)).coerceIn(0f, 0.90f))
-    drawPath(path = riftEdgeLeftPath, color = crustColor)
-    drawPath(path = riftEdgeRightPath, color = crustColor)
+    // Approach phase (0.00 -> 0.46), collision compression (0.46 -> 0.62), impact fadeout (0.62 -> 1.00)
+    val approachT = (progress / 0.46f).coerceIn(0f, 1f)
+    val easedApproach = approachT * approachT * (3f - 2f * approachT) // smooth gravity pull
+    val postImpactT = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-    // Dimensional void interior glowing green-to-white-hot core
-    drawPath(
-        path = riftVoidPath,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color(0xFF00C853).copy(alpha = glowAlpha * 0.85f),
-                Color(0xFF00E676).copy(alpha = glowAlpha * 0.96f),
-                Color(0xFFE8FFF1).copy(alpha = (glowAlpha * 1.05f).coerceAtMost(0.95f)),
-                Color(0xFF00E676).copy(alpha = glowAlpha * 0.96f),
-                Color(0xFF00C853).copy(alpha = glowAlpha * 0.85f)
+    val baseRadius = minDim * (0.21f + 0.055f * easedApproach + 0.025f * postImpactT)
+    val startOffsetX = size.width * 0.46f
+    val startOffsetY = size.height * 0.16f
+    val currentGap = baseRadius * (0.78f - 0.16f * postImpactT.coerceAtMost(0.45f))
+
+    val earth1Center = Offset(
+        collisionCenter.x - (startOffsetX * (1f - easedApproach) + currentGap * easedApproach),
+        collisionCenter.y - (startOffsetY * (1f - easedApproach) + baseRadius * 0.10f * easedApproach)
+    )
+    val earth2Center = Offset(
+        collisionCenter.x + (startOffsetX * (1f - easedApproach) + currentGap * easedApproach),
+        collisionCenter.y + (startOffsetY * (1f - easedApproach) + baseRadius * 0.10f * easedApproach)
+    )
+
+    // Draw Earth Prime (blue-teal oceans, lush emerald-olive continents, bright blue atmosphere)
+    drawDetailedPlanet(
+        center = earth1Center,
+        radius = baseRadius,
+        rotationOffset = elapsedSec * 12f + easedApproach * 22f,
+        oceanLight = Color(0xFF2B8FE0),
+        oceanMid = Color(0xFF0E4B94),
+        oceanDark = Color(0xFF03142B),
+        landMain = Color(0xFF2E9C62),
+        landHighlight = Color(0xFF81C784),
+        atmosphereRim = Color(0xFF64E8FF),
+        cloudColor = Color(0xFFEAF7FF),
+        sunOffset = Offset(-0.36f, -0.34f),
+        shadowSide = 1f,
+        alpha = visAlpha,
+        isDoomWorld = false,
+        clipPath = planetClipPath,
+        continentPath = continentPath
+    )
+
+    // Draw Incursion Earth (dark volcanic-crimson & amber world veined with Latverian emerald)
+    drawDetailedPlanet(
+        center = earth2Center,
+        radius = baseRadius * 0.98f,
+        rotationOffset = -elapsedSec * 14f - easedApproach * 26f + 60f,
+        oceanLight = Color(0xFF8E2F1E),
+        oceanMid = Color(0xFF471614),
+        oceanDark = Color(0xFF140709),
+        landMain = Color(0xFF1E3E2E),
+        landHighlight = Color(0xFF00E676),
+        atmosphereRim = Color(0xFF00E676),
+        cloudColor = Color(0xFFB9F6CA),
+        sunOffset = Offset(0.36f, -0.30f),
+        shadowSide = -1f,
+        alpha = visAlpha,
+        isDoomWorld = true,
+        clipPath = planetClipPath,
+        continentPath = continentPath
+    )
+
+    // Collision energy seam, shockwave rings, molten plasma flash, and flying debris
+    if (progress >= 0.36f) {
+        val buildT = ((progress - 0.36f) / 0.14f).coerceIn(0f, 1f)
+        val impactStrength = if (progress < 0.50f) {
+            buildT * buildT
+        } else {
+            (1f - ((progress - 0.50f) / 0.50f).coerceIn(0f, 1f)).let { it * 0.92f + 0.08f }
+        }.coerceIn(0f, 1f) * visAlpha
+
+        // Soft glowing contact seam between the two hemispheres
+        val contact = Offset((earth1Center.x + earth2Center.x) * 0.5f, (earth1Center.y + earth2Center.y) * 0.5f)
+        val flareR = baseRadius * (0.55f + 1.45f * postImpactT)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFFFFFF).copy(alpha = (0.94f * impactStrength).coerceIn(0f, 0.95f)),
+                    Color(0xFFA7FFEB).copy(alpha = (0.72f * impactStrength).coerceIn(0f, 0.78f)),
+                    Color(0xFF00E676).copy(alpha = (0.48f * impactStrength).coerceIn(0f, 0.56f)),
+                    Color.Transparent
+                ),
+                center = contact,
+                radius = flareR.coerceAtLeast(1f)
             ),
-            startX = centerX - maxHalfWidth.coerceAtLeast(10f),
-            endX = centerX + maxHalfWidth.coerceAtLeast(10f)
+            radius = flareR.coerceAtLeast(1f),
+            center = contact
         )
-    )
 
-    // Razor bright metallic green rims highlighting the torn rock lips
-    drawPath(
-        path = riftVoidPath,
-        color = Color(0xFF69F0AE).copy(alpha = (0.88f * burstIntensity * openRaw.coerceAtMost(1f)).coerceIn(0f, 0.94f)),
-        style = Stroke(width = 2.2.dp.toPx(), join = StrokeJoin.Miter)
-    )
+        // Concentric shockwave rings expanding from the point of collision
+        for (ringIdx in 0..2) {
+            val rp = ((progress - 0.44f - ringIdx * 0.07f) / 0.46f).coerceIn(0f, 1f)
+            if (rp <= 0.01f || rp >= 0.99f) continue
+            val ringRadius = minDim * (0.08f + 0.78f * (1f - (1f - rp) * (1f - rp)))
+            val ringAlpha = ((1f - rp) * (0.78f - ringIdx * 0.18f) * visAlpha).coerceIn(0f, 0.85f)
+            val ringColor = when (ringIdx) {
+                0 -> Color(0xFFE8FFF4)
+                1 -> Color(0xFF00E676)
+                else -> Color(0xFF64E8FF)
+            }
+            drawCircle(
+                color = ringColor.copy(alpha = ringAlpha),
+                radius = ringRadius,
+                center = contact,
+                style = Stroke(width = ((4.6f - ringIdx * 1.1f) * (1f - rp) + 1.0f).dp.toPx())
+            )
+        }
 
-    // Crackling green energy arcs bridging between left and right torn edges
-    val arcRng = Random(burstSeed xor (sliceStep * 1337L + 0x55L))
-    for (a in 0 until 5) {
-        val idx = 2 + arcRng.nextInt(steps - 4)
-        val lp = leftPts[idx]
-        val rp = rightPts[idx]
-        if (abs(rp.x - lp.x) < 6f) continue
-        arcPath.reset()
-        arcPath.moveTo(lp.x, lp.y)
-        val mid1 = Offset(
-            lp.x + (rp.x - lp.x) * 0.34f,
-            lp.y + (arcRng.nextFloat() - 0.5f) * 26.dp.toPx()
-        )
-        val mid2 = Offset(
-            lp.x + (rp.x - lp.x) * 0.68f,
-            rp.y + (arcRng.nextFloat() - 0.5f) * 26.dp.toPx()
-        )
-        arcPath.lineTo(mid1.x, mid1.y)
-        arcPath.lineTo(mid2.x, mid2.y)
-        arcPath.lineTo(rp.x, rp.y)
-        drawPath(
-            path = arcPath,
-            color = Color(0xFF00E676).copy(alpha = glowAlpha * 0.65f),
-            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawPath(
-            path = arcPath,
-            color = Color(0xFFF0FFF6).copy(alpha = glowAlpha * 0.95f),
-            style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round)
-        )
-    }
+        // Tangential incandescent collision arcs & fiery-emerald ejecta along the seam
+        val sparkRng = Random(burstSeed xor 0xC0111D3L)
+        val arcReach = baseRadius * (0.65f + 1.25f * postImpactT)
+        for (i in 0 until 14) {
+            val angle = (sparkRng.nextFloat() * PI * 2.0).toFloat()
+            val speed = 0.55f + sparkRng.nextFloat() * 0.85f
+            val dist = arcReach * speed * (0.28f + 0.72f * postImpactT)
+            val p1 = Offset(
+                contact.x + cos(angle) * dist * 0.25f,
+                contact.y + sin(angle) * dist * 0.25f
+            )
+            val p2 = Offset(
+                contact.x + cos(angle) * dist,
+                contact.y + sin(angle) * dist
+            )
+            val streakColor = when (i % 3) {
+                0 -> Color(0xFFFFFFFF)
+                1 -> Color(0xFF00E676)
+                else -> Color(0xFFFFC107)
+            }
+            val sAlpha = (impactStrength * (0.65f + 0.35f * (1f - postImpactT))).coerceIn(0f, 0.90f)
+            drawLine(
+                color = streakColor.copy(alpha = sAlpha * 0.65f),
+                start = p1,
+                end = p2,
+                strokeWidth = 3.2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White.copy(alpha = sAlpha * 0.88f),
+                start = p1,
+                end = p2,
+                strokeWidth = 1.1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
 
-    // Ejected dark Earth / obsidian rock shards tumbling outward from the split
-    val shardTravel = ((progress - 0.08f) / 0.85f).coerceIn(0f, 1f)
-    for (s in 0 until 10) {
-        val spIdx = 2 + rng.nextInt(steps - 4)
-        val origin = spinePts[spIdx]
-        val dir = if (s % 2 == 0) -1f else 1f
-        val dist = (18f + rng.nextFloat() * 115f).dp.toPx() * (0.2f + 0.8f * shardTravel)
-        val vy = (rng.nextFloat() - 0.5f) * 90.dp.toPx() * shardTravel
-        val sc = Offset(origin.x + dir * dist, origin.y + vy)
-        val sz = (4.5f + rng.nextFloat() * 7.5f).dp.toPx() * (1f - shardTravel * 0.35f)
-        val rot = (rng.nextFloat() * 360f) + dir * elapsedSec * (90f + s * 18f)
-        val sAlpha = (burstIntensity * (1f - shardTravel * 0.45f)).coerceIn(0f, 0.92f)
-        rotate(degrees = rot, pivot = sc) {
-            shardPath.reset()
-            shardPath.moveTo(sc.x - sz * 0.9f, sc.y - sz * 0.3f)
-            shardPath.lineTo(sc.x + sz * 0.8f, sc.y - sz * 0.7f)
-            shardPath.lineTo(sc.x + sz * 0.5f, sc.y + sz * 0.85f)
-            shardPath.lineTo(sc.x - sz * 0.6f, sc.y + sz * 0.45f)
-            shardPath.close()
-            drawPath(path = shardPath, color = Color(0xFF07160E).copy(alpha = sAlpha))
+        // Curved equatorial plasma arc bridging across the collision zone
+        if (postImpactT in 0.02f..0.90f) {
+            val seamSpan = baseRadius * (0.95f + 0.45f * postImpactT)
+            arcPath.reset()
+            arcPath.moveTo(contact.x, contact.y - seamSpan)
+            arcPath.quadraticTo(
+                contact.x + sin(elapsedSec * 14f) * 14.dp.toPx(),
+                contact.y,
+                contact.x,
+                contact.y + seamSpan
+            )
             drawPath(
-                path = shardPath,
-                color = Color(0xFF69F0AE).copy(alpha = sAlpha * 0.85f),
-                style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Miter)
+                path = arcPath,
+                color = Color(0xFF00E676).copy(alpha = impactStrength * 0.72f),
+                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = arcPath,
+                color = Color(0xFFF3FFF9).copy(alpha = impactStrength * 0.92f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             )
         }
     }
+}
+
+private fun DrawScope.drawDetailedPlanet(
+    center: Offset,
+    radius: Float,
+    rotationOffset: Float,
+    oceanLight: Color,
+    oceanMid: Color,
+    oceanDark: Color,
+    landMain: Color,
+    landHighlight: Color,
+    atmosphereRim: Color,
+    cloudColor: Color,
+    sunOffset: Offset,
+    shadowSide: Float,
+    alpha: Float,
+    isDoomWorld: Boolean,
+    clipPath: Path,
+    continentPath: Path
+) {
+    if (radius <= 2f || alpha <= 0.01f) return
+
+    // Outer atmospheric halo
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                atmosphereRim.copy(alpha = 0.42f * alpha),
+                atmosphereRim.copy(alpha = 0.14f * alpha),
+                Color.Transparent
+            ),
+            center = center,
+            radius = radius * 1.46f
+        ),
+        radius = radius * 1.46f,
+        center = center
+    )
+
+    // Base ocean sphere shading
+    val lightCenter = Offset(center.x + radius * sunOffset.x, center.y + radius * sunOffset.y)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                oceanLight.copy(alpha = 0.96f * alpha),
+                oceanMid.copy(alpha = 0.97f * alpha),
+                oceanDark.copy(alpha = 0.99f * alpha)
+            ),
+            center = lightCenter,
+            radius = radius * 1.55f
+        ),
+        radius = radius,
+        center = center
+    )
+
+    // Clipped surface details: continents, glowing ridges, polar cap, drifting cloud bands, terminator
+    clipPath.reset()
+    clipPath.addOval(
+        androidx.compose.ui.geometry.Rect(
+            left = center.x - radius,
+            top = center.y - radius,
+            right = center.x + radius,
+            bottom = center.y + radius
+        )
+    )
+    withTransform({ clipPath(clipPath) }) {
+        val driftNorm = ((rotationOffset % 360f) / 360f)
+        val xShift = (driftNorm - 0.5f) * radius * 0.92f
+
+        // Layered continent silhouettes (wrapped horizontally across the sphere)
+        for (wrap in -1..1) {
+            val baseX = center.x + xShift + wrap * radius * 1.55f
+
+            continentPath.reset()
+            continentPath.moveTo(baseX - radius * 0.58f, center.y - radius * 0.18f)
+            continentPath.cubicTo(
+                baseX - radius * 0.35f, center.y - radius * 0.62f,
+                baseX + radius * 0.05f, center.y - radius * 0.45f,
+                baseX + radius * 0.16f, center.y - radius * 0.12f
+            )
+            continentPath.cubicTo(
+                baseX + radius * 0.25f, center.y + radius * 0.16f,
+                baseX - radius * 0.12f, center.y + radius * 0.42f,
+                baseX - radius * 0.34f, center.y + radius * 0.22f
+            )
+            continentPath.close()
+            drawPath(continentPath, color = landMain.copy(alpha = 0.90f * alpha))
+            if (isDoomWorld) {
+                drawPath(
+                    continentPath,
+                    color = landHighlight.copy(alpha = 0.58f * alpha),
+                    style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round)
+                )
+            } else {
+                drawPath(
+                    continentPath,
+                    color = landHighlight.copy(alpha = 0.36f * alpha),
+                    style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round)
+                )
+            }
+
+            // Secondary landmass
+            continentPath.reset()
+            continentPath.moveTo(baseX + radius * 0.24f, center.y + radius * 0.10f)
+            continentPath.cubicTo(
+                baseX + radius * 0.58f, center.y - radius * 0.10f,
+                baseX + radius * 0.80f, center.y + radius * 0.26f,
+                baseX + radius * 0.52f, center.y + radius * 0.56f
+            )
+            continentPath.cubicTo(
+                baseX + radius * 0.30f, center.y + radius * 0.68f,
+                baseX + radius * 0.14f, center.y + radius * 0.36f,
+                baseX + radius * 0.24f, center.y + radius * 0.10f
+            )
+            continentPath.close()
+            drawPath(continentPath, color = landMain.copy(alpha = 0.84f * alpha))
+            if (isDoomWorld) {
+                drawPath(
+                    continentPath,
+                    color = Color(0xFFFFB74D).copy(alpha = 0.40f * alpha),
+                    style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round)
+                )
+            }
+        }
+
+        // Polar ice cap (subtle frosted glow on Earth Prime)
+        if (!isDoomWorld) {
+            drawOval(
+                color = Color(0xFFF0FAFF).copy(alpha = 0.55f * alpha),
+                topLeft = Offset(center.x - radius * 0.48f, center.y - radius * 1.04f),
+                size = Size(radius * 0.96f, radius * 0.34f)
+            )
+        }
+
+        // Wispy translucent atmospheric cloud swirls
+        val cloudShift = ((rotationOffset * 1.45f) % 360f) / 360f * radius * 0.72f
+        val cloudYFracs = floatArrayOf(-0.46f, -0.10f, 0.28f, 0.56f)
+        for (cIdx in cloudYFracs.indices) {
+            val cy = center.y + radius * cloudYFracs[cIdx]
+            val cw = radius * (0.62f + (cIdx % 2) * 0.34f)
+            val cx = center.x + (if (cIdx % 2 == 0) cloudShift else -cloudShift) * 0.7f - cw * 0.5f
+            drawOval(
+                color = cloudColor.copy(alpha = (if (isDoomWorld) 0.18f else 0.34f) * alpha),
+                topLeft = Offset(cx, cy),
+                size = Size(cw, radius * 0.13f)
+            )
+        }
+
+        // Day/night terminator shadow curve
+        drawCircle(
+            brush = Brush.horizontalGradient(
+                colors = if (shadowSide > 0f) {
+                    listOf(Color.Transparent, Color.Transparent, Color(0xFF01040A).copy(alpha = 0.72f * alpha))
+                } else {
+                    listOf(Color(0xFF01040A).copy(alpha = 0.72f * alpha), Color.Transparent, Color.Transparent)
+                },
+                startX = center.x - radius,
+                endX = center.x + radius
+            ),
+            radius = radius * 1.02f,
+            center = center
+        )
+
+        // Subtle sunlit limb specular highlight
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.24f * alpha), Color.Transparent),
+                center = lightCenter,
+                radius = radius * 0.70f
+            ),
+            radius = radius,
+            center = center
+        )
+    }
+
+    // Razor Fresnel atmospheric rim around the planetary edge
+    drawCircle(
+        color = atmosphereRim.copy(alpha = 0.72f * alpha),
+        radius = radius,
+        center = center,
+        style = Stroke(width = 2.4.dp.toPx())
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.38f * alpha),
+        radius = radius - 1.dp.toPx(),
+        center = center,
+        style = Stroke(width = 0.9.dp.toPx())
+    )
 }
 
 private fun DrawScope.drawVariedDoomParticle(
@@ -1157,7 +1308,14 @@ private fun WinterEffectOverlay(
     }
 
     val showSparkles = isNewYearSparkleActive || previewBoostRemainingSec > 0f
+    val isChristmasSeason = remember {
+        val cal = java.util.Calendar.getInstance()
+        cal.get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER &&
+            cal.get(java.util.Calendar.DAY_OF_MONTH) in 20..27
+    }
+    val showSanta = isChristmasSeason || previewBoostRemainingSec > 0f
     val auroraPath = remember { Path() }
+    val sleighPath = remember { Path() }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         if (size.minDimension <= 1f) return@Canvas
@@ -1166,17 +1324,57 @@ private fun WinterEffectOverlay(
         val iceFlakeColor = if (isLightBackground) Color(0xFF38BDF8) else Color(0xFFB3E5FC)
         val lightAlphaBoost = if (isLightBackground) 0.72f else 1.0f
 
-        // Silky animated Northern Lights (Aurora Borealis) curtains along top edge
+        // Glowing Winter Full Moon halo in the upper sky
+        val moonCenter = Offset(size.width * 0.80f, size.height * 0.14f)
+        val moonRadius = (size.minDimension * 0.055f).coerceIn(18.dp.toPx(), 32.dp.toPx())
         if (!isLightBackground) {
-            for (layer in 0..1) {
-                val bandColor = if (layer == 0) Color(0xFF22D3EE) else Color(0xFF34D399)
-                val baseH = size.height * (0.09f + layer * 0.04f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFE0F7FA).copy(alpha = 0.24f),
+                        Color(0xFF7DD3FC).copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = moonCenter,
+                    radius = moonRadius * 4.0f
+                ),
+                radius = moonRadius * 4.0f,
+                center = moonCenter
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFFFF).copy(alpha = 0.82f), Color(0xFFCDEEFF).copy(alpha = 0.56f)),
+                    center = Offset(moonCenter.x - moonRadius * 0.25f, moonCenter.y - moonRadius * 0.22f),
+                    radius = moonRadius * 1.2f
+                ),
+                radius = moonRadius,
+                center = moonCenter
+            )
+            // Soft lunar crater shadow hints
+            drawCircle(
+                color = Color(0xFF90CAF9).copy(alpha = 0.22f),
+                radius = moonRadius * 0.24f,
+                center = Offset(moonCenter.x + moonRadius * 0.22f, moonCenter.y - moonRadius * 0.14f)
+            )
+            drawCircle(
+                color = Color(0xFF90CAF9).copy(alpha = 0.16f),
+                radius = moonRadius * 0.18f,
+                center = Offset(moonCenter.x - moonRadius * 0.26f, moonCenter.y + moonRadius * 0.24f)
+            )
+        }
+
+        // Silky animated Northern Lights (Aurora Borealis) curtains along top edge (cyan, emerald, violet)
+        if (!isLightBackground) {
+            val auroraColors = listOf(Color(0xFF22D3EE), Color(0xFF34D399), Color(0xFFA78BFA))
+            for (layer in 0..2) {
+                val bandColor = auroraColors[layer]
+                val baseH = size.height * (0.085f + layer * 0.036f)
                 auroraPath.reset()
                 auroraPath.moveTo(0f, 0f)
-                val segs = 10
+                val segs = 12
                 for (i in 0..segs) {
                     val xf = i / segs.toFloat()
-                    val wave = sin(t * (0.45f + layer * 0.22f) + xf * 5.2f + layer * 1.4f) * 18.dp.toPx()
+                    val wave = sin(t * (0.42f + layer * 0.19f) + xf * 5.6f + layer * 1.5f) * 20.dp.toPx()
                     auroraPath.lineTo(xf * size.width, baseH + wave)
                 }
                 auroraPath.lineTo(size.width, 0f)
@@ -1185,13 +1383,84 @@ private fun WinterEffectOverlay(
                     path = auroraPath,
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            bandColor.copy(alpha = 0.14f - layer * 0.04f),
-                            bandColor.copy(alpha = 0.04f),
+                            bandColor.copy(alpha = 0.16f - layer * 0.03f),
+                            bandColor.copy(alpha = 0.045f),
                             Color.Transparent
                         ),
                         startY = 0f,
-                        endY = baseH + 24.dp.toPx()
+                        endY = baseH + 28.dp.toPx()
                     )
+                )
+            }
+        }
+
+        // Shooting winter frost comet / meteor streaking periodically across the night sky
+        val cometPeriod = 10.5f
+        val cometPhase = (t + 2.4f) % cometPeriod
+        if (cometPhase < 1.35f) {
+            val cp = cometPhase / 1.35f
+            val cometFade = sin(cp * PI.toFloat()).coerceIn(0f, 1f)
+            val startX = size.width * 0.92f
+            val startY = size.height * 0.09f
+            val endX = size.width * 0.18f
+            val endY = size.height * 0.30f
+            val hx = startX + (endX - startX) * cp
+            val hy = startY + (endY - startY) * cp
+            val tx = hx - (endX - startX) * 0.18f
+            val ty = hy - (endY - startY) * 0.18f
+            val cometTint = if (isLightBackground) Color(0xFF0284C7) else Color(0xFFBAE6FD)
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, cometTint.copy(alpha = 0.72f * cometFade)),
+                    start = Offset(tx, ty),
+                    end = Offset(hx, hy)
+                ),
+                start = Offset(tx, ty),
+                end = Offset(hx, hy),
+                strokeWidth = 2.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f * cometFade),
+                radius = 3.2.dp.toPx(),
+                center = Offset(hx, hy)
+            )
+        }
+
+        // Floating crystalline frost orbs drifting upward near the bottom corners (gives non-Christmas winter unique depth)
+        for (orbIdx in 0 until 6) {
+            val oxBase = if (orbIdx % 2 == 0) 0.08f + (orbIdx / 2) * 0.11f else 0.72f + (orbIdx / 2) * 0.10f
+            val oyCycle = ((t * (0.045f + orbIdx * 0.008f) + orbIdx * 0.21f) % 1f)
+            val ox = (oxBase + sin(t * 0.8f + orbIdx * 1.7f) * 0.025f) * size.width
+            val oy = (0.98f - oyCycle * 0.32f) * size.height
+            val orbR = (10f + (orbIdx % 3) * 6f).dp.toPx()
+            val orbFade = sin(oyCycle * PI.toFloat()).coerceIn(0f, 1f) * (if (isLightBackground) 0.20f else 0.30f)
+            val orbColor = if (orbIdx % 2 == 0) Color(0xFF7DD3FC) else Color(0xFFC4B5FD)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(orbColor.copy(alpha = orbFade), Color.Transparent),
+                    center = Offset(ox, oy),
+                    radius = orbR
+                ),
+                radius = orbR,
+                center = Offset(ox, oy)
+            )
+        }
+
+        // Flying Santa Claus + Reindeer Sleigh crossing the sky during Christmas season (Dec 20–27) or preview burst!
+        if (showSanta) {
+            val flyPeriod = 15.0f
+            val effectiveCycle = if (previewBoostRemainingSec > 0f) {
+                ((3.5f - previewBoostRemainingSec) / 3.5f).coerceIn(0f, 1f)
+            } else {
+                (t % flyPeriod) / 7.5f // Visible for 7.5s, calm sky for 7.5s
+            }
+            if (effectiveCycle in 0f..1f) {
+                drawSantaSleighFlyby(
+                    progress = effectiveCycle,
+                    simTime = t,
+                    isLightBackground = isLightBackground,
+                    sleighPath = sleighPath
                 )
             }
         }
@@ -1294,6 +1563,155 @@ private fun WinterEffectOverlay(
 
                 drawPath(path = sparklePath, color = sparkleColor)
             }
+        }
+    }
+}
+
+private fun DrawScope.drawSantaSleighFlyby(
+    progress: Float,
+    simTime: Float,
+    isLightBackground: Boolean,
+    sleighPath: Path
+) {
+    val edgeFade = when {
+        progress < 0.08f -> progress / 0.08f
+        progress > 0.90f -> (1f - progress) / 0.10f
+        else -> 1f
+    }.coerceIn(0f, 1f)
+    if (edgeFade <= 0.02f) return
+
+    val unit = (size.minDimension / 420f).coerceIn(0.75f, 1.35f) * density
+    val startX = -170f * unit
+    val endX = size.width + 170f * unit
+    val sleighX = startX + (endX - startX) * progress
+    val baseY = size.height * (0.21f - progress * 0.055f) + sin(simTime * 2.2f) * 10f * unit
+    val alpha = edgeFade * (if (isLightBackground) 0.90f else 0.96f)
+
+    // Sparkling golden stardust ribbon trailing behind the sleigh
+    for (i in 1..14) {
+        val backX = sleighX - i * 11f * unit
+        val backY = baseY + 14f * unit + sin(simTime * 3.4f - i * 0.5f) * 5.5f * unit
+        val sFade = ((1f - i / 15f) * alpha).coerceIn(0f, 1f)
+        val dotR = (2.8f - i * 0.14f).coerceAtLeast(0.8f) * unit
+        drawCircle(
+            color = Color(0xFFFFD54F).copy(alpha = sFade * 0.65f),
+            radius = dotR * 2.2f,
+            center = Offset(backX, backY)
+        )
+        drawCircle(
+            color = Color(0xFFFFF8E1).copy(alpha = sFade * 0.92f),
+            radius = dotR,
+            center = Offset(backX, backY)
+        )
+    }
+
+    // Soft atmospheric spotlight around Santa & team for clear contrast on dark or light backgrounds
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFE082).copy(alpha = 0.22f * alpha),
+                Color.Transparent
+            ),
+            center = Offset(sleighX + 34f * unit, baseY + 2f * unit),
+            radius = 92f * unit
+        ),
+        radius = 92f * unit,
+        center = Offset(sleighX + 34f * unit, baseY + 2f * unit)
+    )
+
+    // 1. Ornate curved crimson sleigh with golden runners & gift sack
+    val runnerGold = Color(0xFFFFCA28).copy(alpha = alpha)
+    sleighPath.reset()
+    sleighPath.moveTo(sleighX - 30f * unit, baseY + 18f * unit)
+    sleighPath.quadraticTo(sleighX - 10f * unit, baseY + 20f * unit, sleighX + 18f * unit, baseY + 18f * unit)
+    sleighPath.quadraticTo(sleighX + 26f * unit, baseY + 16f * unit, sleighX + 25f * unit, baseY + 8f * unit)
+    drawPath(sleighPath, color = runnerGold, style = Stroke(width = 2.6f * unit, cap = StrokeCap.Round))
+    drawLine(runnerGold, Offset(sleighX - 14f * unit, baseY + 18f * unit), Offset(sleighX - 12f * unit, baseY + 11f * unit), strokeWidth = 2f * unit)
+    drawLine(runnerGold, Offset(sleighX + 10f * unit, baseY + 18f * unit), Offset(sleighX + 8f * unit, baseY + 11f * unit), strokeWidth = 2f * unit)
+
+    // Gift sack & colorful wrapped boxes in back of sleigh
+    drawCircle(Color(0xFF795548).copy(alpha = alpha), radius = 10f * unit, center = Offset(sleighX - 18f * unit, baseY + 2f * unit))
+    drawRect(Color(0xFF26A69A).copy(alpha = alpha), topLeft = Offset(sleighX - 24f * unit, baseY - 10f * unit), size = Size(8f * unit, 8f * unit))
+    drawRect(Color(0xFFFFCA28).copy(alpha = alpha), topLeft = Offset(sleighX - 14f * unit, baseY - 9f * unit), size = Size(7f * unit, 7f * unit))
+
+    // Crimson sleigh body
+    sleighPath.reset()
+    sleighPath.moveTo(sleighX - 28f * unit, baseY + 12f * unit)
+    sleighPath.lineTo(sleighX + 18f * unit, baseY + 12f * unit)
+    sleighPath.quadraticTo(sleighX + 24f * unit, baseY + 4f * unit, sleighX + 18f * unit, baseY - 2f * unit)
+    sleighPath.lineTo(sleighX + 6f * unit, baseY - 2f * unit)
+    sleighPath.quadraticTo(sleighX + 2f * unit, baseY + 6f * unit, sleighX - 10f * unit, baseY + 6f * unit)
+    sleighPath.lineTo(sleighX - 22f * unit, baseY - 4f * unit)
+    sleighPath.quadraticTo(sleighX - 31f * unit, baseY + 1f * unit, sleighX - 28f * unit, baseY + 12f * unit)
+    sleighPath.close()
+    drawPath(sleighPath, color = Color(0xFFD32F2F).copy(alpha = alpha))
+    drawPath(sleighPath, color = runnerGold, style = Stroke(width = 1.4f * unit, join = StrokeJoin.Round))
+
+    // 2. Santa Claus (red coat, white fur trim, rosy face, fluffy beard, billowing red hat + pom-pom)
+    val sx = sleighX - 2f * unit
+    val sy = baseY - 4f * unit
+    drawCircle(Color(0xFFD32F2F).copy(alpha = alpha), radius = 8.5f * unit, center = Offset(sx, sy + 2f * unit)) // coat torso
+    drawRect(Color.White.copy(alpha = alpha), topLeft = Offset(sx - 8f * unit, sy + 5f * unit), size = Size(16f * unit, 2.5f * unit)) // fur hem
+    drawCircle(Color(0xFFFFCCBC).copy(alpha = alpha), radius = 5.2f * unit, center = Offset(sx + 1f * unit, sy - 8f * unit)) // face
+    drawCircle(Color.White.copy(alpha = alpha), radius = 4.5f * unit, center = Offset(sx + 3f * unit, sy - 4f * unit)) // fluffy beard
+    // Santa hat trailing slightly backward in the wind
+    sleighPath.reset()
+    sleighPath.moveTo(sx - 4f * unit, sy - 11f * unit)
+    sleighPath.lineTo(sx + 6f * unit, sy - 11f * unit)
+    sleighPath.quadraticTo(sx - 2f * unit, sy - 18f * unit, sx - 11f * unit, sy - 16f * unit)
+    sleighPath.close()
+    drawPath(sleighPath, color = Color(0xFFD32F2F).copy(alpha = alpha))
+    drawLine(Color.White.copy(alpha = alpha), Offset(sx - 4.5f * unit, sy - 11f * unit), Offset(sx + 6.5f * unit, sy - 11f * unit), strokeWidth = 2.6f * unit, cap = StrokeCap.Round)
+    drawCircle(Color.White.copy(alpha = alpha), radius = 2.3f * unit, center = Offset(sx - 11.5f * unit, sy - 16f * unit))
+
+    // 3. Reindeer team (3 galloping reindeer with leather reins, branching antlers & Rudolph's glowing red nose!)
+    val reinsColor = Color(0xFFD7CCC8).copy(alpha = alpha * 0.80f)
+    val furBrown = Color(0xFF8D5524).copy(alpha = alpha)
+    val legDark = Color(0xFF5D3A1A).copy(alpha = alpha)
+    val antlerColor = Color(0xFFBCAAA4).copy(alpha = alpha)
+
+    var prevAttach = Offset(sx + 6f * unit, sy + 1f * unit)
+    for (rIdx in 0..2) {
+        val rx = sleighX + (44f + rIdx * 34f) * unit
+        val bounce = sin(simTime * 8.5f + rIdx * 1.15f) * 3.8f * unit
+        val ry = baseY + (2f - rIdx * 1.5f) * unit + bounce
+        val isRudolph = rIdx == 2
+
+        // Harness rein from Santa/previous reindeer
+        val collarPt = Offset(rx + 6f * unit, ry - 2f * unit)
+        drawLine(reinsColor, prevAttach, collarPt, strokeWidth = 1.2f * unit)
+        prevAttach = collarPt
+
+        // Galloping legs
+        val stride = sin(simTime * 11f + rIdx * 1.2f) * 7f * unit
+        drawLine(legDark, Offset(rx - 7f * unit, ry + 4f * unit), Offset(rx - 12f * unit - stride, ry + 13f * unit), strokeWidth = 2.2f * unit, cap = StrokeCap.Round)
+        drawLine(legDark, Offset(rx + 6f * unit, ry + 4f * unit), Offset(rx + 12f * unit + stride, ry + 12f * unit), strokeWidth = 2.2f * unit, cap = StrokeCap.Round)
+
+        // Torso, neck, head & tail
+        drawOval(furBrown, topLeft = Offset(rx - 11f * unit, ry - 4f * unit), size = Size(22f * unit, 10f * unit))
+        drawLine(furBrown, Offset(rx + 8f * unit, ry - 1f * unit), Offset(rx + 13f * unit, ry - 9f * unit), strokeWidth = 4.6f * unit, cap = StrokeCap.Round)
+        drawCircle(furBrown, radius = 4.2f * unit, center = Offset(rx + 14.5f * unit, ry - 10f * unit))
+        drawCircle(Color.White.copy(alpha = alpha * 0.9f), radius = 2.0f * unit, center = Offset(rx - 11.5f * unit, ry - 2f * unit)) // tail
+
+        // Branching antlers
+        val ax = rx + 13.5f * unit
+        val ay = ry - 13f * unit
+        drawLine(antlerColor, Offset(ax, ay), Offset(ax - 3f * unit, ay - 7f * unit), strokeWidth = 1.3f * unit, cap = StrokeCap.Round)
+        drawLine(antlerColor, Offset(ax - 1.5f * unit, ay - 4f * unit), Offset(ax + 2.5f * unit, ay - 6.5f * unit), strokeWidth = 1.1f * unit, cap = StrokeCap.Round)
+
+        // Lead reindeer (Rudolph!) glowing red nose
+        if (isRudolph) {
+            val noseCenter = Offset(rx + 18.8f * unit, ry - 9.5f * unit)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFF1744).copy(alpha = 0.72f * alpha), Color.Transparent),
+                    center = noseCenter,
+                    radius = 12f * unit
+                ),
+                radius = 12f * unit,
+                center = noseCenter
+            )
+            drawCircle(Color(0xFFFF1744).copy(alpha = alpha), radius = 2.4f * unit, center = noseCenter)
         }
     }
 }

@@ -1045,11 +1045,8 @@ class MainActivity : AppCompatActivity() {
                                 val songToPlay = chromahub.rhythm.app.features.streaming.domain.recognition.RecognizedSongMatcher
                                     .selectBestMatch(results, title, artist)
                                 if (songToPlay != null) {
-                                    if (startPositionMs > 0L) {
-                                        streamingMusicViewModel.playSongAt(songToPlay, startPositionMs)
-                                    } else {
-                                        streamingMusicViewModel.playSong(songToPlay)
-                                    }
+                                    // Always route through playSongAt so startPositionMs == 0L clears any stale pending seek.
+                                    streamingMusicViewModel.playSongAt(songToPlay, startPositionMs)
                                     chromahub.rhythm.app.util.NotificationDeepLinkCoordinator.emit(
                                         chromahub.rhythm.app.util.NotificationDeepLinkTarget.OpenPlayer()
                                     )

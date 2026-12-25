@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020906" />
+  <title>VYBE — A New Way to Feel Your Music | Launches Dec 17, 2026 • 8:00 PM IST</title>
+  <meta name="description" content="VYBE v2.0.3 — Material 3 Expressive Android music player with YouTube Music catalog, local library, offline downloads, live synced lyrics, VYBE Radar with history, optional AI Lab, Smart EQ, and 8 cinematic &amp; festive themes." />
+  <link rel="canonical" href="https://vybetune.vercel.app/" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta property="og:title" content="VYBE — Material 3 Expressive Android Music Player" />
+  <meta property="og:description" content="Your music, your way. Launching December 17, 2026 at 8:00 PM IST with Doctor Doom & Gotham Noir cinematic themes." />
+  <meta property="og:image" content="https://vybetune.vercel.app/og-image.png" />
+  <meta property="og:url" content="https://vybetune.vercel.app/" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-doom">
+  <canvas id="landscapeCanvas"></canvas>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <button type="button" class="audio-btn" id="audioToggleBtn" onclick="toggleAmbientAudio()">
+      <span class="audio-circle">
+        <span class="audio-bars"><i></i><i></i><i></i></span>
+      </span>
+      <span id="audioBtnLabel">Enable audio</span>
+    </button>
+
+    <a href="index.html" class="center-brand" aria-label="VYBE Home">
+      <canvas id="headerLogoCanvas" width="156" height="78"></canvas>
+    </a>
+
+    <div class="header-right">
+      <button type="button" class="quick-world-toggle" onclick="toggleDoomGotham()" title="Toggle Doctor Doom / Gotham Noir">
+        <span class="quick-world-dot"></span>
+        <span class="label" id="quickWorldLabel">Switch: Gotham</span>
+      </button>
+      <button type="button" class="menu-toggle" onclick="openDrawer()" aria-label="Open menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <aside class="nav-drawer" id="navDrawer" aria-label="Site navigation">
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;">
+        <span class="mono" style="font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);">VYBE Navigation</span>
+        <button type="button" class="drawer-close" onclick="closeDrawer()" aria-label="Close menu">&times;</button>
+      </div>
+      <div style="border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:18px;margin-bottom:18px;">
+        <div class="mono" style="font-size:12px;text-transform:uppercase;opacity:0.55;margin-bottom:8px;">Journey</div>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(0)"><span>Overview</span><span>01</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(1)"><span>Launch Countdown</span><span>02</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(2)"><span>Doom, Gotham &amp; 7 Worlds</span><span>03</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(3)"><span>VYBE Radar &amp; Smart EQ</span><span>04</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(4)"><span>Custom App &amp; Header Logos</span><span>05</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(5)"><span>Architecture &amp; Synced Lyrics</span><span>06</span></button>
+        <button type="button" class="drawer-link" onclick="jumpFromDrawer(6)"><span>Download VYBE APK</span><span>07</span></button>
+      </div>
+      <div style="border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:18px;margin-bottom:18px;">
+        <div class="mono" style="font-size:12px;text-transform:uppercase;opacity:0.55;margin-bottom:8px;">Explore</div>
+        <a class="drawer-sub-link" href="features.html">Features — Discovery, Lyrics &amp; Themes</a>
+        <a class="drawer-sub-link" href="download.html">Download Official APK (v2.0.3)</a>
+        <a class="drawer-sub-link" href="countdown.html">December 17 Launch Countdown</a>
+        <a class="drawer-sub-link" href="changelog.html">Release History &amp; Changelog</a>
+        <a class="drawer-sub-link" href="help.html">Help &amp; Troubleshooting</a>
+        <a class="drawer-sub-link" href="about.html">About VYBE &amp; Tech Stack</a>
+        <a class="drawer-sub-link" href="contact.html">Contact &amp; GitHub Issues</a>
+      </div>
+      <div>
+        <a class="drawer-sub-link" href="privacy.html">Privacy Policy</a>
+        <a class="drawer-sub-link" href="terms.html">Terms &amp; Conditions</a>
+        <a class="drawer-sub-link" href="https://github.com/anshdeepofficial1/VYBE" target="_blank" rel="noopener">GitHub (@anshdeepofficial1/VYBE) &rarr;</a>
+      </div>
+    </div>
+    <div style="font-size:12px;opacity:0.65;padding-top:16px;">
+      Android 8.0+ (API 26–37) • iPhone coming soon • &copy; 2026 VYBE
+    </div>
+  </aside>
+
+  <nav class="chapter-rail" id="chapterRail" aria-label="Scroll chapters"></nav>
+
+  <div class="store-bar" id="storeBar">
+    <a class="store-pill is-subtle" href="features.html">Explore features</a>
+    <a class="store-pill" data-download href="https://github.com/anshdeepofficial1/VYBE/releases/latest" target="_blank" rel="noopener">Get VYBE APK</a>
+  </div>
+
+  <main id="scrollTrack">
+    <div class="sticky-stage">
+
+      <!-- STAGE 0 -->
+      <section class="milestone is-active" data-stage="0">
+        <div class="mist-veil">
+          <div class="hero-eyebrow">VYBE v2.0.3 • CHRISTMAS &amp; COLLIDING WORLDS EDITION</div>
+          <h1 class="hero-heading">Your music, your way.</h1>
+          <p class="hero-body">Stream YouTube Music without mandatory login, unify local tracks and offline downloads, follow real-time synced lyrics beneath your artwork overlay, and command every screen with Doctor Doom or Gotham Noir.</p>
+          <button type="button" class="scroll-cue" onclick="scrollToStage(1)">
+            <span>Scroll to explore VYBE</span>
+            <span style="font-size:18px;">&darr;</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- STAGE 1 -->
+      <section class="milestone" data-stage="1">
+        <div class="mist-veil">
+          <div class="hero-eyebrow">THE GLOBAL RELAUNCH</div>
+          <h2 class="hero-heading">Everything changes at 8:00 PM IST.</h2>
+          <p class="hero-body">VYBE v2.0.3 adds flying Santa &amp; festive side lights, colliding Earths for Doomsday, VYBE Radar history, clean Feature Guide discovery, and transparent live lyrics.</p>
+          <div class="countdown-strip">
+            <div class="mono" id="countdownHeading" style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);">Launch Window • 17 December 2026 • 8:00 PM IST</div>
+            <div class="cd-row">
+              <div class="cd-cell"><div class="cd-val mono" id="cdDays">00</div><div class="cd-lbl">Days</div></div>
+              <div class="cd-cell"><div class="cd-val mono" id="cdHours">00</div><div class="cd-lbl">Hours</div></div>
+              <div class="cd-cell"><div class="cd-val mono" id="cdMins">00</div><div class="cd-lbl">Mins</div></div>
+              <div class="cd-cell"><div class="cd-val mono" id="cdSecs">00</div><div class="cd-lbl">Secs</div></div>
+            </div>
+          </div>
+          <div class="waypoint-bubble">
+            <div class="waypoint-meta">Open Source Android • API 26–37</div>
+            <div>Zero forced sign-in for discovery &amp; playback. Connect YouTube Music, Spotify playlists, Subsonic, Jellyfin or JioSaavn whenever you choose.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 2 -->
+      <section class="milestone" data-stage="2">
+        <div class="mist-veil">
+          <div class="hero-eyebrow">CINEMATIC &amp; SEASONAL WORLDS</div>
+          <h2 class="hero-heading">Doctor Doom, Gotham Noir &amp; more.</h2>
+          <p class="hero-body">Tap any world below to transform the entire site atmosphere just like VYBE transforms your player, ambient overlays, splash opening and navigation.</p>
+          <div class="world-pills" id="worldPills"></div>
+          <div class="waypoint-bubble" style="max-width:520px;">
+            <div class="waypoint-meta">Active Theme Pack</div>
+            <div id="worldDesc">Latverian emerald palette lock across every screen, arcane rings, chromatic glitch bursts and matching home-screen icon.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 3 -->
+      <section class="milestone" data-stage="3">
+        <div class="split-stage">
+          <div class="radar-orb-wrap">
+            <div class="radar-orb"><canvas id="radarOrbCanvas" width="320" height="320"></canvas></div>
+          </div>
+          <div class="mist-veil" style="text-align:left;padding:24px;">
+            <div class="hero-eyebrow">AUDIO INTELLIGENCE</div>
+            <h2 class="hero-heading" style="text-align:left;">VYBE Radar, Smart EQ &amp; Synced Lyrics.</h2>
+            <p class="hero-body" style="text-align:left;margin:0;">Identify nearby tracks with VYBE Radar, adapt 10-band Smart EQ &amp; AutoEQ to every headphone and genre, and read multi-provider lyrics (Better Lyrics, Lyrically, LRCLib duration-exact) right beneath full-bleed album art.</p>
+            <div class="waypoint-bubble" style="align-items:flex-start;text-align:left;margin-top:18px;">
+              <div class="waypoint-meta">Default Smart Queue</div>
+              <div>Genre-first Up Next discovery with Keep-After-Closing enabled by default so your listening queue stays intact across sessions.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 4 -->
+      <section class="milestone" data-stage="4">
+        <div class="mist-veil">
+          <div class="hero-eyebrow">INSTANT ICON &amp; LOGO ENGINE</div>
+          <h2 class="hero-heading">Matched from splash to launcher.</h2>
+          <p class="hero-body">Clean, crisp theme-matched VYBE home-screen icons sized identically to the original mark — zero rings, zero lag, mixable with any theme.</p>
+          <div class="icons-bench">
+            <div class="mono" id="iconPairText" style="font-size:13px;font-weight:700;color:var(--accent);">Active Pairing: Doctor Doom Theme + Doom Icon</div>
+            <div class="icons-grid" id="benchIconsGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 5 -->
+      <section class="milestone" data-stage="5">
+        <div class="mist-veil">
+          <div class="hero-eyebrow">ARCHITECTURE &amp; CRAFTSMANSHIP</div>
+          <h2 class="hero-heading">Kotlin. Jetpack Compose. Media3.</h2>
+          <p class="hero-body">Engineered for smooth 60fps transitions, private persistent offline downloads, clean artist credits, Spotify playlist importing, and hardware-accelerated shader atmospheres with battery-saver safeguards.</p>
+          <div class="waypoint-bubble">
+            <div class="waypoint-meta">Transparent &amp; Community-Driven</div>
+            <div>No dark patterns, no bloat. Built in public on GitHub with support for Android 8.0 through Android 17 (API 26–37) and iPhone planned next.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 6 -->
+      <section class="milestone endcard-stage" data-stage="6">
+        <div class="endcard-top-copy">
+          <h2 class="hero-heading" style="margin-bottom:8px;">Ready when you are.</h2>
+          <p class="hero-body" style="font-size:16px;">Install the official VYBE APK directly from GitHub Releases — Android 8.0+ available now · iPhone coming soon.</p>
+        </div>
+        <div class="endcard-hill">
+          <div class="endcard-inner">
+            <div>
+              <div class="phone-frame">
+                <div class="phone-screen-wrap">
+                  <canvas id="endPhoneCanvas" width="270" height="320"></canvas>
+                </div>
+              </div>
+              <div class="phone-tabs">
+                <button type="button" class="phone-tab is-active" data-ptab="player" onclick="setPhoneTab('player')">Player</button>
+                <button type="button" class="phone-tab" data-ptab="opening" onclick="setPhoneTab('opening')">Opening</button>
+                <button type="button" class="phone-tab" data-ptab="radar" onclick="setPhoneTab('radar')">Radar</button>
+                <button type="button" class="phone-tab" data-ptab="library" onclick="setPhoneTab('library')">Library</button>
+              </div>
+            </div>
+            <div>
+              <div class="endcard-badge">
+                <span class="big" id="releaseVersionText">v2.0.3</span>
+                <span class="tag">Android Official Release</span>
+              </div>
+              <h3 style="font-size:clamp(24px,3vw,38px);font-weight:500;margin:14px 0 8px;line-height:1.12;color:var(--hill-ink);">Feel every beat in Doctor Doom or Gotham Noir.</h3>
+              <p style="font-size:15px;line-height:1.55;margin:0;color:var(--hill-muted);" id="apkMetaLine">
+                <span id="apkFileLabel">VYBE-2.0.3-githubRelease.apk</span> • <span id="apkSizeLabel">Universal APK</span> • <span id="releaseDateText">25 Dec 2026</span>
+              </p>
+              <div class="endcard-cta-row">
+                <a class="btn-primary-vybe" data-download href="https://github.com/anshdeepofficial1/VYBE/releases/latest" target="_blank" rel="noopener">Download VYBE APK</a>
+                <a class="btn-secondary-vybe" href="features.html">Full Features</a>
+                <a class="btn-secondary-vybe" href="help.html">Install Help</a>
+              </div>
+              <div class="qr-card">
+                <div class="qr-box"><svg id="qrSvg" viewBox="0 0 25 25" width="48" height="48" aria-label="Download QR code"></svg></div>
+                <div style="font-size:13px;line-height:1.4;color:var(--hill-ink);">
+                  <strong>Scan on Android</strong><br />
+                  <span style="color:var(--hill-muted);">Points to <span class="mono">github.com/anshdeepofficial1/VYBE</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

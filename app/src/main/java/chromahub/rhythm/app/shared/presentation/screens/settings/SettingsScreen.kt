@@ -17,6 +17,7 @@ import chromahub.rhythm.app.shared.presentation.components.bottomsheets.SheetAda
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.StandardBottomSheetHeader
 import chromahub.rhythm.app.shared.presentation.components.bottomsheets.groupedBottomSheetItemShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 
 import chromahub.rhythm.app.shared.presentation.components.icons.RhythmIcons
@@ -279,11 +280,31 @@ fun SettingsScreen(
     
     // Search state
     var searchQuery by remember { mutableStateOf("") }
+    var showFeatureGuideSheet by remember { mutableStateOf(false) }
     val searchIndex = remember(context) { buildSettingsSearchIndex(context) }
     val searchResults = remember(searchQuery, searchIndex) { 
         searchSettings(searchQuery, searchIndex) 
     }
     val isSearchActive = searchQuery.isNotEmpty()
+    val rotatingHints = remember {
+        listOf(
+            "Search settings • Try 'AI Lab'",
+            "Try 'Spotify import'",
+            "Try 'Live lyrics'",
+            "Try 'Themes'",
+            "Try 'Smart EQ'",
+            "Try 'Downloads'"
+        )
+    }
+    var hintIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(isSearchActive) {
+        if (!isSearchActive) {
+            while (true) {
+                delay(2800L)
+                hintIndex = (hintIndex + 1) % rotatingHints.size
+            }
+        }
+    }
 
     CollapsibleHeaderScreen(
         title = context.getString(R.string.settings_title),
@@ -298,14 +319,58 @@ fun SettingsScreen(
         }
         ,
         headerContent = {
-            // Settings search moved into header
-            SettingsSearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
+            Column(
                 modifier = Modifier
                     .padding(horizontal = if (isTablet) 32.dp else 24.dp)
-                    .padding(top = 14.dp, bottom = 8.dp)
-            )
+                    .padding(top = 14.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    hint = rotatingHints[hintIndex]
+                )
+                if (!isSearchActive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SuggestionChip(
+                            onClick = { showFeatureGuideSheet = true },
+                            label = { Text("Feature Guide") },
+                            icon = {
+                                Icon(
+                                    imageVector = MaterialSymbolIcon("explore", filled = true),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                        SuggestionChip(
+                            onClick = { onNavigateTo(SettingsRoutes.LABS) },
+                            label = { Text("AI Lab") }
+                        )
+                        SuggestionChip(
+                            onClick = { onNavigateTo(SettingsRoutes.PLAYLISTS) },
+                            label = { Text("Spotify Import") }
+                        )
+                        SuggestionChip(
+                            onClick = { onNavigateTo(SettingsRoutes.LYRICS) },
+                            label = { Text("Live Lyrics") }
+                        )
+                        SuggestionChip(
+                            onClick = { onNavigateTo(SettingsRoutes.RHYTHM_THEMES) },
+                            label = { Text("Themes") }
+                        )
+                        SuggestionChip(
+                            onClick = { onNavigateTo(SettingsRoutes.EQUALIZER) },
+                            label = { Text("Smart EQ") }
+                        )
+                    }
+                }
+            }
         }
     ) { modifier ->
         val settingGroups = listOf(
@@ -707,6 +772,20 @@ fun SettingsScreen(
             } // End of else branch for search
         } // End of Column
         
+        if (showFeatureGuideSheet) {
+            VybeFeatureGuideBottomSheet(
+                onDismiss = { showFeatureGuideSheet = false },
+                onNavigate = { route ->
+                    showFeatureGuideSheet = false
+                    onNavigateTo(route)
+                },
+                onFocusSearch = { sampleQuery ->
+                    showFeatureGuideSheet = false
+                    searchQuery = sampleQuery
+                }
+            )
+        }
+
         // Default screen selection bottom sheet
         if (showDefaultScreenDialog) {
             val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -2187,6 +2266,165 @@ fun RowScope.SettingsTipCard(
                         modifier = Modifier.size(20.dp),
                         tint = contentColor.copy(alpha = 0.6f)
                     )
+                }
+            }
+        }
+    }
+}
+
+private data class FeatureGuideItem(
+    val icon: String,
+    val title: String,
+    val summary: String,
+    val route: String? = null,
+    val sampleSearch: String? = null
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VybeFeatureGuideBottomSheet(
+    onDismiss: () -> Unit,
+    onNavigate: (String) -> Unit,
+    onFocusSearch: (String) -> Unit
+) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
+    val items = remember {
+        listOf(
+            FeatureGuideItem(
+                icon = "search",
+                title = "Instant Settings Search",
+                summary = "Type keywords like 'AI', 'Spotify', 'lyrics', 'EQ', or 'icons' in the bar above to jump straight there.",
+                sampleSearch = "AI"
+            ),
+            FeatureGuideItem(
+                icon = "graphic_eq",
+                title = "VYBE Radar & History",
+                summary = "Identify songs from Reels, videos, or nearby speakers in Search. Tap the history icon beside Radar to replay past matches.",
+                route = SettingsRoutes.GO_SETTINGS
+            ),
+            FeatureGuideItem(
+                icon = "auto_awesome",
+                title = "VYBE AI Lab (Optional Gemini)",
+                summary = "Add your own Google Gemini key in Labs for Hinglish/phonetic lyrics, Song Story, AI Mood DJ, and EQ tuning.",
+                route = SettingsRoutes.LABS
+            ),
+            FeatureGuideItem(
+                icon = "subtitles",
+                title = "Live Lyrics Above Song Title",
+                summary = "Transparent synced lyrics directly under the album artwork with smooth motion and Reduce Motion support.",
+                route = SettingsRoutes.PLAYER_CUSTOMIZATION
+            ),
+            FeatureGuideItem(
+                icon = "playlist_add",
+                title = "Spotify Playlist Import",
+                summary = "Paste any public Spotify playlist URL to bring its songs, creator name, and cover art into VYBE.",
+                route = SettingsRoutes.PLAYLISTS
+            ),
+            FeatureGuideItem(
+                icon = "palette",
+                title = "VYBE Themes & Matching Icons",
+                summary = "Switch between 8 cinematic & seasonal themes (Doomsday, Gotham, Spider-Verse, Dune, Pandora, Galactic, Winter, Wizarding Hall).",
+                route = SettingsRoutes.RHYTHM_THEMES
+            ),
+            FeatureGuideItem(
+                icon = "equalizer",
+                title = "Smart Equalizer",
+                summary = "Auto-adapts 10-band EQ tuning to the track you're playing and your headphones.",
+                route = SettingsRoutes.EQUALIZER
+            ),
+            FeatureGuideItem(
+                icon = "schedule",
+                title = "Sleep Timer & Audio Sync",
+                summary = "Set a playback sleep timer or fine-tune Bluetooth lyrics latency inside Lyrics Settings.",
+                route = SettingsRoutes.LYRICS
+            )
+        )
+    }
+
+    RhythmAdaptiveModalSheet(
+        adaptiveType = SheetAdaptiveType.AUTO_DIALOG,
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.primary)
+        },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxWidth()
+    ) {
+        StandardBottomSheetHeader(
+            title = "Discover VYBE Features",
+            subtitle = "Tap any highlight below to jump right to it",
+            visible = true
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items.forEachIndexed { idx, item ->
+                Surface(
+                    shape = groupedBottomSheetItemShape(idx, items.size),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            when {
+                                item.route != null -> onNavigate(item.route)
+                                item.sampleSearch != null -> onFocusSearch(item.sampleSearch)
+                            }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = MaterialSymbolIcon(item.icon, filled = true),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = item.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = MaterialSymbolIcon("chevron_right"),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

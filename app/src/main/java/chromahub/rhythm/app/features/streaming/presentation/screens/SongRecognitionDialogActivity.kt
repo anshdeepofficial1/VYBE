@@ -50,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,11 +69,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import chromahub.rhythm.app.activities.MainActivity
+import chromahub.rhythm.app.features.streaming.domain.recognition.RecognitionHistoryStore
 import chromahub.rhythm.app.features.streaming.domain.recognition.RecognizedSong
 import chromahub.rhythm.app.features.streaming.domain.recognition.SongRecognizer
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeAppThemeWrapper
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarCloseButton
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHeaderBrand
+import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHistoryButton
+import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHistoryPanel
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRecognitionProgressPanel
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRecognizedActionButtons
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRecognizedTrackCard
@@ -198,6 +202,11 @@ internal fun SongSearchOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        RecognitionHistoryStore.ensureLoaded(context)
+    }
+    val historyEntries by RecognitionHistoryStore.entries.collectAsState()
+    var showHistory by remember { mutableStateOf(false) }
 
     var internalState by remember(initialRecognizedSong, initialErrorMessage) {
         val hasPermission = ContextCompat.checkSelfPermission(
@@ -272,6 +281,7 @@ internal fun SongSearchOverlay(
                     )
                     result.fold(
                         onSuccess = { song ->
+                            RecognitionHistoryStore.add(context, song)
                             recognizedSong = song
                             internalState = RecognitionState.SUCCESS
                         },
@@ -370,22 +380,49 @@ internal fun SongSearchOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    VybeRadarHeaderBrand(
-                        title = "VYBE Radar",
-                        subtitle = headerSubtitle,
-                        isActive = state == RecognitionState.LISTENING || state == RecognitionState.IDENTIFYING
-                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        VybeRadarHeaderBrand(
+                            title = "VYBE Radar",
+                            subtitle = if (showHistory) "Past Radar identifications" else headerSubtitle,
+                            isActive = !showHistory && (state == RecognitionState.LISTENING || state == RecognitionState.IDENTIFYING)
+                        )
+                    }
 
-                    VybeRadarCloseButton(
-                        onClick = {
-                            activeJob?.cancel()
-                            onDismiss()
-                        }
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        VybeRadarHistoryButton(
+                            hasHistory = historyEntries.isNotEmpty(),
+                            onClick = { showHistory = !showHistory }
+                        )
+                        VybeRadarCloseButton(
+                            onClick = {
+                                activeJob?.cancel()
+                                onDismiss()
+                            }
+                        )
+                    }
                 }
 
                 // Dynamic Content inside unified Bento card containers
-                AnimatedContent(
+                if (showHistory) {
+                    VybeRadarHistoryPanel(
+                        entries = historyEntries,
+                        onPlayEntry = { entry ->
+                            onPlaySong(entry.toRecognizedSong())
+                        },
+                        onPlayEntryFromTime = { entry ->
+                            onPlayFromTime(entry.toRecognizedSong())
+                        },
+                        onRemoveEntry = { entry ->
+                            RecognitionHistoryStore.remove(context, entry.id)
+                        },
+                        onClearAll = {
+                            RecognitionHistoryStore.clear(context)
+                        }
+                    )
+                } else AnimatedContent(
                     targetState = state,
                     transitionSpec = {
                         (slideInVertically { it / 4 } + fadeIn()).togetherWith(

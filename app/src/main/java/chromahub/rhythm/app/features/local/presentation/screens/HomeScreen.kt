@@ -734,7 +734,7 @@ fun HomeScreen(
                     val songToPlay = chromahub.rhythm.app.features.streaming.domain.recognition.RecognizedSongMatcher
                         .selectBestMatch(results, recognized.title, recognized.artist)
                     if (songToPlay != null) {
-                        streamingViewModel?.playSong(songToPlay)
+                        streamingViewModel?.playSongAt(songToPlay, 0L)
                     } else {
                         streamingViewModel?.search(searchQuery)
                     }

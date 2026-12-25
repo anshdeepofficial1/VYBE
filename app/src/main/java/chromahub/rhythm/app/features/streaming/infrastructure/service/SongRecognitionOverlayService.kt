@@ -482,6 +482,12 @@ class SongRecognitionOverlayService : LifecycleService(), ViewModelStoreOwner, S
         song: RecognizedSong?,
         error: String?
     ) {
+        if (song != null) {
+            chromahub.rhythm.app.features.streaming.domain.recognition.RecognitionHistoryStore.add(
+                applicationContext,
+                song
+            )
+        }
         val canShowOverlay = showOverlayOnResult &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))
         if (canShowOverlay) {
@@ -608,13 +614,15 @@ class SongRecognitionOverlayService : LifecycleService(), ViewModelStoreOwner, S
                         setLargeIcon(largeIcon)
                     }
                     if (song != null) {
-                        addAction(R.drawable.ic_notification, "Play on VYBE", openPendingIntent)
                         if (playFromTimePendingIntent != null) {
+                            addAction(R.drawable.ic_notification, "From Start", openPendingIntent)
                             addAction(
                                 R.drawable.ic_notification,
-                                "Play from ${song.timecode}",
+                                "From ${song.timecode}",
                                 playFromTimePendingIntent
                             )
+                        } else {
+                            addAction(R.drawable.ic_notification, "Play Now", openPendingIntent)
                         }
                     }
                 }

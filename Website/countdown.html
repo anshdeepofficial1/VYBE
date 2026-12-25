@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020906" />
+  <title>VYBE Relaunch Countdown — 17 December 2026 at 8:00 PM IST</title>
+  <link rel="canonical" href="https://vybetune.vercel.app/countdown.html" />
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-doom">
+  <canvas id="landscapeCanvas"></canvas>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <button type="button" class="audio-btn" id="audioToggleBtn" onclick="toggleAmbientAudio()">
+      <span class="audio-circle"><span class="audio-bars"><i></i><i></i><i></i></span></span>
+      <span id="audioBtnLabel">Enable audio</span>
+    </button>
+    <a href="index.html" class="center-brand" aria-label="VYBE Home"><canvas id="headerLogoCanvas" width="156" height="78"></canvas></a>
+    <div class="header-right">
+      <button type="button" class="quick-world-toggle" onclick="toggleDoomGotham()"><span class="quick-world-dot"></span><span class="label" id="quickWorldLabel">Switch: Gotham</span></button>
+      <button type="button" class="menu-toggle" onclick="openDrawer()" aria-label="Open menu"><span></span><span></span></button>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <aside class="nav-drawer" id="navDrawer">
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
+        <span class="mono" style="font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);">VYBE Navigation</span>
+        <button type="button" class="drawer-close" onclick="closeDrawer()">&times;</button>
+      </div>
+      <a class="drawer-link" href="index.html"><span>Home</span><span>&rarr;</span></a>
+      <a class="drawer-link" href="features.html"><span>Features</span><span>&rarr;</span></a>
+      <a class="drawer-link" href="download.html"><span>Download APK</span><span>&rarr;</span></a>
+      <a class="drawer-link" href="countdown.html"><span>Launch Countdown</span><span>&rarr;</span></a>
+      <a class="drawer-link" href="changelog.html"><span>Changelog</span><span>&rarr;</span></a>
+      <a class="drawer-link" href="help.html"><span>Help &amp; FAQ</span><span>&rarr;</span></a>
+    </div>
+    <div style="font-size:12px;opacity:0.65;">17 December 2026 • 8:00 PM IST • &copy; 2026 VYBE</div>
+  </aside>
+
+  <main class="subpage-main" style="min-height:86vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">
+    <span class="sub-eyebrow">VYBE REIMAGINED • VERSION 2.0.3</span>
+    <h1 class="sub-title" style="max-width:760px;">Not just an update.<br />A new VYBE.</h1>
+    <p class="sub-lead" style="max-width:580px;">Launching 17 December 2026 at 8:00 PM IST with Doctor Doom &amp; Gotham Noir themes, synced player lyrics overlays, and instant icon switching.</p>
+
+    <div class="countdown-strip" style="width:100%;max-width:600px;margin-top:30px;">
+      <div class="mono" id="countdownHeading" style="font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);">Countdown • Thursday, 17 Dec 2026 • 8:00 PM IST</div>
+      <div class="cd-row">
+        <div class="cd-cell"><div class="cd-val mono" id="cdDays">00</div><div class="cd-lbl">Days</div></div>
+        <div class="cd-cell"><div class="cd-val mono" id="cdHours">00</div><div class="cd-lbl">Hours</div></div>
+        <div class="cd-cell"><div class="cd-val mono" id="cdMins">00</div><div class="cd-lbl">Minutes</div></div>
+        <div class="cd-cell"><div class="cd-val mono" id="cdSecs">00</div><div class="cd-lbl">Seconds</div></div>
+      </div>
+    </div>
+
+    <div class="endcard-cta-row" style="margin-top:28px;justify-content:center;">
+      <a class="btn-primary-vybe" data-download href="download.html">Get Official APK</a>
+      <a class="btn-secondary-vybe" href="features.html">Explore What's New</a>
+    </div>
+  </main>
+
+  <footer class="subpage-footer">
+    <div>&copy; 2026 VYBE • Made for the love of music</div>
+    <div style="display:flex;gap:16px;"><a href="index.html">Home</a><a href="download.html">Download</a><a href="privacy.html">Privacy</a></div>
+  </footer>
+  <script src="script.js"></script>
+</body>
+</html>

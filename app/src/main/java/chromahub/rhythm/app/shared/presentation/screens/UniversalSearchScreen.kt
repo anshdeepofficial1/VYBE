@@ -295,6 +295,11 @@ fun UniversalSearchScreen(
     val exploreBundle by streamingViewModel.exploreBundle.collectAsState()
     val streamingCachedSongs by streamingViewModel.cachedSongs.collectAsState(initial = emptyList())
     var showFindSongSheet by remember { mutableStateOf(false) }
+    var openFindSongHistoryInitially by remember { mutableStateOf(false) }
+    val radarHistoryEntries by chromahub.rhythm.app.features.streaming.domain.recognition.RecognitionHistoryStore.entries.collectAsState()
+    LaunchedEffect(Unit) {
+        chromahub.rhythm.app.features.streaming.domain.recognition.RecognitionHistoryStore.ensureLoaded(context)
+    }
     var selectedExploreCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTrendSongs by remember { mutableStateOf<List<StreamingSong>>(emptyList()) }
     var isLoadingExploreCategory by remember { mutableStateOf(false) }
@@ -961,6 +966,7 @@ fun UniversalSearchScreen(
                             Card(
                                 onClick = {
                                     HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                    openFindSongHistoryInitially = false
                                     showFindSongSheet = true
                                 },
                                 shape = RoundedCornerShape(24.dp),
@@ -1000,7 +1006,7 @@ fun UniversalSearchScreen(
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.width(16.dp))
+                                    Spacer(modifier = Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "VYBE Radar",
@@ -1014,6 +1020,38 @@ fun UniversalSearchScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box {
+                                        androidx.compose.material3.FilledTonalIconButton(
+                                            onClick = {
+                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                openFindSongHistoryInitially = true
+                                                showFindSongSheet = true
+                                            },
+                                            modifier = Modifier.size(36.dp),
+                                            colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        ) {
+                                            Icon(
+                                                imageVector = MaterialSymbolIcon("history"),
+                                                contentDescription = "VYBE Radar History",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        if (radarHistoryEntries.isNotEmpty()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(top = 4.dp, end = 4.dp)
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
                                         imageVector = MaterialSymbolIcon("chevron_right"),
                                         contentDescription = null,
@@ -2225,7 +2263,11 @@ fun UniversalSearchScreen(
 
         if (showFindSongSheet) {
             chromahub.rhythm.app.features.streaming.presentation.components.bottomsheets.FindSongBottomSheet(
-                onDismissRequest = { showFindSongSheet = false },
+                openHistoryInitially = openFindSongHistoryInitially,
+                onDismissRequest = {
+                    showFindSongSheet = false
+                    openFindSongHistoryInitially = false
+                },
                 onPlayRecognizedSong = { recognized ->
                     val searchQuery = "${recognized.artist} ${recognized.title}".trim()
                     query = searchQuery
@@ -2235,13 +2277,14 @@ fun UniversalSearchScreen(
                             .selectBestMatch(results, recognized.title, recognized.artist)
                         if (songToPlay != null) {
                             handleAction("STREAMING") {
-                                onStreamingSongClick(songToPlay)
+                                streamingViewModel.playSongAt(songToPlay, 0L)
                             }
                         } else {
                             streamingViewModel.search(searchQuery)
                         }
                     }
                     showFindSongSheet = false
+                    openFindSongHistoryInitially = false
                 },
                 onPlayRecognizedSongAt = { recognized, positionMs ->
                     val searchQuery = "${recognized.artist} ${recognized.title}".trim()

@@ -43,6 +43,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +61,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import chromahub.rhythm.app.features.streaming.domain.recognition.RecognitionHistoryStore
 import chromahub.rhythm.app.features.streaming.domain.recognition.RecognizedSong
 import chromahub.rhythm.app.features.streaming.domain.recognition.SongRecognizer
 import chromahub.rhythm.app.features.streaming.infrastructure.service.RecognitionLaunchActivity
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarCloseButton
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHeaderBrand
+import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHistoryButton
+import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarHistoryPanel
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRadarOptionCard
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRecognitionProgressPanel
 import chromahub.rhythm.app.features.streaming.presentation.components.VybeRecognizedActionButtons
@@ -81,6 +86,7 @@ import kotlin.math.ceil
 
 private enum class RecognitionUiState {
     SOURCE_CHOICE,
+    HISTORY,
     PERMISSION_NEEDED,
     LISTENING,
     IDENTIFYING,
@@ -93,16 +99,23 @@ fun FindSongBottomSheet(
     onDismissRequest: () -> Unit,
     onPlayRecognizedSong: (RecognizedSong) -> Unit,
     onPlayRecognizedSongAt: ((RecognizedSong, Long) -> Unit)? = null,
-    onSearchTrack: (RecognizedSong) -> Unit
+    onSearchTrack: (RecognizedSong) -> Unit,
+    openHistoryInitially: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        RecognitionHistoryStore.ensureLoaded(context)
+    }
+    val historyEntries by RecognitionHistoryStore.entries.collectAsState()
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
 
-    var uiState by remember { mutableStateOf(RecognitionUiState.SOURCE_CHOICE) }
+    var uiState by remember {
+        mutableStateOf(if (openHistoryInitially) RecognitionUiState.HISTORY else RecognitionUiState.SOURCE_CHOICE)
+    }
 
     var recordProgress by remember { mutableFloatStateOf(0f) }
     var remainingSeconds by remember { mutableStateOf<Int?>(8) }
@@ -154,6 +167,7 @@ fun FindSongBottomSheet(
                     )
                     recognitionResult.fold(
                         onSuccess = { song ->
+                            RecognitionHistoryStore.add(context, song)
                             recognizedResult = song
                             uiState = RecognitionUiState.SUCCESS
                         },
@@ -183,6 +197,7 @@ fun FindSongBottomSheet(
 
     val headerSubtitle = when (uiState) {
         RecognitionUiState.SOURCE_CHOICE -> "Identify Reels, videos & nearby music"
+        RecognitionUiState.HISTORY -> "Past Radar identifications"
         RecognitionUiState.PERMISSION_NEEDED -> "Microphone permission required"
         RecognitionUiState.LISTENING -> "Capturing audio sample"
         RecognitionUiState.IDENTIFYING -> "Voice-resistant matching"
@@ -222,18 +237,35 @@ fun FindSongBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                VybeRadarHeaderBrand(
-                    title = "VYBE Radar",
-                    subtitle = headerSubtitle,
-                    isActive = uiState == RecognitionUiState.LISTENING || uiState == RecognitionUiState.IDENTIFYING
-                )
+                Box(modifier = Modifier.weight(1f)) {
+                    VybeRadarHeaderBrand(
+                        title = "VYBE Radar",
+                        subtitle = headerSubtitle,
+                        isActive = uiState == RecognitionUiState.LISTENING || uiState == RecognitionUiState.IDENTIFYING
+                    )
+                }
 
-                VybeRadarCloseButton(
-                    onClick = {
-                        activeJob?.cancel()
-                        onDismissRequest()
-                    }
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    VybeRadarHistoryButton(
+                        hasHistory = historyEntries.isNotEmpty(),
+                        onClick = {
+                            uiState = if (uiState == RecognitionUiState.HISTORY) {
+                                RecognitionUiState.SOURCE_CHOICE
+                            } else {
+                                RecognitionUiState.HISTORY
+                            }
+                        }
+                    )
+                    VybeRadarCloseButton(
+                        onClick = {
+                            activeJob?.cancel()
+                            onDismissRequest()
+                        }
+                    )
+                }
             }
 
             AnimatedContent(
@@ -323,6 +355,31 @@ fun FindSongBottomSheet(
                                 )
                             }
                         }
+                    }
+
+                    RecognitionUiState.HISTORY -> {
+                        VybeRadarHistoryPanel(
+                            entries = historyEntries,
+                            onPlayEntry = { entry ->
+                                onPlayRecognizedSong(entry.toRecognizedSong())
+                                onDismissRequest()
+                            },
+                            onPlayEntryFromTime = { entry ->
+                                val song = entry.toRecognizedSong()
+                                if (onPlayRecognizedSongAt != null) {
+                                    onPlayRecognizedSongAt(song, entry.timecodeMs)
+                                } else {
+                                    onPlayRecognizedSong(song)
+                                }
+                                onDismissRequest()
+                            },
+                            onRemoveEntry = { entry ->
+                                RecognitionHistoryStore.remove(context, entry.id)
+                            },
+                            onClearAll = {
+                                RecognitionHistoryStore.clear(context)
+                            }
+                        )
                     }
 
                     RecognitionUiState.PERMISSION_NEEDED -> {

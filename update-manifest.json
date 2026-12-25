@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.2",
-  "versionCode": 20002,
-  "tag": "v2.0.2",
-  "title": "VYBE 2.0.2",
-  "notes": "WHAT'S NEW IN 2.0.2\n\nLive Lyrics Redesign\n- Clean, transparent live lyrics right below the album artwork with no dark box or background strip.\n- Smooth upward scrolling with the current line highlighted in bold and the next line softly dimmed.\n- Automatically hides when a song does not have timed lyrics and follows Reduce Motion settings.\n- Toggle anytime in Settings -> Player Customization -> Live Lyrics Above Song Title.\n\nBetter Lyrics Timing\n- Improved song-length matching so lyrics stay in sync across regular songs, slowed edits, and remixes.\n- Smoother, stutter-free scrolling across both the mini lyric preview and full-screen lyrics.\n\nVYBE AI Lab (Optional)\n- New AI section inside Settings -> Labs (Experimental) powered by your own Google Gemini API key.\n- VYBE works 100% normally without any API key.\n- Read foreign-language lyrics in Hinglish, English phonetic spelling, dual lines, or English translation.\n- Includes Song Vibe & Story, AI Mood DJ song ideas, AI Listening Insight, and AI Smart EQ tips.\n- Saved results are cached on your device so you don't repeat requests.\n\nPlayer Polish\n- Moved the Sleep Timer countdown pill off the center of album artwork to sit cleanly above the player controls.",
+  "versionName": "2.0.3",
+  "versionCode": 20003,
+  "tag": "v2.0.3",
+  "title": "VYBE 2.0.3",
+  "notes": "WHAT'S NEW IN 2.0.3\n\nChristmas & Winter Upgrades\n- Flying Santa Claus & reindeer sleigh (with Rudolph's glowing red nose and golden stardust trail) appears periodically across the sky during Christmas season (Dec 20-27) and on preview.\n- Rich winter sky all season long: glowing full moon, 3-layer Northern Lights aurora, shooting frost comets, drifting ice orbs, and crystal snowflakes.\n\nFestival Side Lights Fixed\n- Fixed the bug where active seasonal themes hid top fairy lights, side garlands, ornaments, and bottom snow.\n- Added separate toggles inside Settings -> Festive Theme for Top Fairy Lights, Side Garland & Ornaments, Bottom Snow Drift, and Falling Snowfall.\n- New Year dates (Dec 31 - Jan 3) now trigger properly with festive lights.\n\nDoomsday Colliding Earths\n- Replaced the split/rift effect with two detailed colliding Earths featuring oceans, continents, clouds, atmospheric rim glow, plasma seam, and expanding shockwave rings.\n\nVYBE Radar & History\n- Fixed duplicate-looking action labels: buttons now clearly show From Start and From mm:ss (or Play Now) and always start accurately from 0:00 or the matched timestamp.\n- Added a persistent newest-first Radar History list with a small history icon right beside VYBE Radar in Search, the in-app Radar sheet, and the floating overlay.\n\nDiscover Features & Settings Search\n- Added rotating search tips, quick-access chips (Feature Guide, AI Lab, Spotify Import, Live Lyrics, Themes, Smart EQ), and a one-tap Discover VYBE Features guide inside Settings.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-2.0.2-githubRelease.apk",
-      "size": 34932806,
-      "sizeBytes": 34932806,
-      "sha256": "23a0aac81e25df16647e4bd9bc735c9b3f90c190b0d5a0b5f383e1795b2dcbc1",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.2/VYBE-2.0.2-githubRelease.apk"
+      "name": "VYBE-2.0.3-githubRelease.apk",
+      "size": 34947818,
+      "sizeBytes": 34947818,
+      "sha256": "198f638859f0b83c665632576c0ea143d92b908129828b12c0bfdf56385d3764",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.3/VYBE-2.0.3-githubRelease.apk"
     }
   ]
 }

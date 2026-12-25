@@ -114,12 +114,14 @@ fun FestiveOverlayFromSettings(
     }
     
     val dynamicTheme = chromahub.rhythm.app.shared.presentation.theme.dynamic.LocalRhythmDynamicTheme.current
-    val suppressOverlappingFestive = dynamicTheme != null && dynamicTheme.isTakeoverActive && dynamicTheme.effectsEnabled
+    val winterAlreadyDrawsSnow = dynamicTheme != null &&
+        dynamicTheme.effectsEnabled &&
+        dynamicTheme.pack.effectType == chromahub.rhythm.app.shared.presentation.theme.dynamic.RhythmThemeEffectType.WINTER_SNOW_AND_SPARKLE
 
     val config = FestiveConfig(
         type = themType,
         intensity = festiveIntensity,
-        enabled = festiveEnabled && !suppressOverlappingFestive,
+        enabled = festiveEnabled,
         autoDetect = festiveAutoDetect
     )
     
@@ -136,7 +138,7 @@ fun FestiveOverlayFromSettings(
         showTopLights = showTopLights,
         showSideGarland = showSideGarland,
         showBottomSnow = showBottomSnow,
-        showSnowfall = showSnowfall,
+        showSnowfall = showSnowfall && !winterAlreadyDrawsSnow,
         modifier = modifier,
         content = content
     )
@@ -197,12 +199,13 @@ fun FestiveOverlayWithParams(
                             area = snowflakeArea
                         )
                     }
-                    // Snow collection at bottom (only if enabled)
-                    if (showBottomSnow) {
-                        Box(modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
-                            SnowCollection(intensity = config.intensity)
-                        }
-                    }
+                    // Keep festive top lights, side garlands, and bottom snow visible for New Year too
+                    ChristmasDecorations(
+                        intensity = config.intensity,
+                        showTopLights = showTopLights,
+                        showSideGarland = showSideGarland,
+                        showBottomSnow = showBottomSnow
+                    )
                 }
                 FestiveThemeType.HALLOWEEN -> {
                     // Placeholder for future Halloween effects (falling leaves, bats, etc.)
