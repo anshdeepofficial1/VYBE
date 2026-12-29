@@ -1427,10 +1427,9 @@ private fun LocalNavigationContent(
             val safeIndex = startIndex.coerceIn(0, mappedQueue.lastIndex)
             viewModel.playSongFromSearch(mappedQueue[safeIndex], mappedQueue)
         }
-        streamingMusicViewModel.setAppendQueueHandler { newSongs ->
-            val existingIds = viewModel.currentQueue.value.songs.map { it.id }.toSet()
+        streamingMusicViewModel.setAppendQueueHandler { seedSongId, newSongs ->
             val eligible = newSongs.filter { song ->
-                song.id !in existingIds &&
+                song.id != seedSongId &&
                     !appSettings.hasBlockedArtistInCredit(song.artist, song.artistNames)
             }
             eligible.forEach { song ->
@@ -1443,7 +1442,7 @@ private fun LocalNavigationContent(
             }
             val mapped = eligible.mapNotNull { it.toLocalSong() }
             if (mapped.isNotEmpty()) {
-                viewModel.addSongsToQueue(mapped)
+                viewModel.appendRelatedTracksForSeed(seedSongId, mapped)
             }
         }
         streamingMusicViewModel.setSeekHandlers(

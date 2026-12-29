@@ -1208,6 +1208,12 @@ private fun StreamingHomeBody(
     val rawDownloadedAlbums = vm?.downloadedAlbums?.collectAsState()?.value ?: emptyList()
     val rawDownloadedArtists = vm?.downloadedArtists?.collectAsState()?.value ?: emptyList()
     val rawHomeSectionsUnfiltered = vm?.homeSections?.collectAsState()?.value ?: emptyList()
+    val aiCuratedFeed = vm?.aiCuratedFeed?.collectAsState()?.value
+    val aiCuratedSongsUnfiltered = vm?.aiCuratedSongs?.collectAsState()?.value ?: emptyList()
+    val aiCuratedSongs = remember(aiCuratedSongsUnfiltered, blockedArtists) {
+        if (blockedArtists.isEmpty()) aiCuratedSongsUnfiltered
+        else aiCuratedSongsUnfiltered.filterNot { appSettings.hasBlockedArtistInCredit(it.artist, it.artistNames) }
+    }
 
     val rawAllSongs = remember(rawAllSongsUnfiltered, blockedArtists) {
         if (blockedArtists.isEmpty()) rawAllSongsUnfiltered
@@ -1225,8 +1231,8 @@ private fun StreamingHomeBody(
         if (blockedArtists.isEmpty()) rawArtistsUnfiltered
         else rawArtistsUnfiltered.filterNot { appSettings.isArtistBlocked(it.name) }
     }
-    val rawHomeSections = remember(rawHomeSectionsUnfiltered, blockedArtists) {
-        if (blockedArtists.isEmpty()) rawHomeSectionsUnfiltered
+    val rawHomeSections = remember(rawHomeSectionsUnfiltered, blockedArtists, aiCuratedFeed) {
+        val filtered = if (blockedArtists.isEmpty()) rawHomeSectionsUnfiltered
         else rawHomeSectionsUnfiltered.mapNotNull { section ->
             val songsFiltered = section.songs.filterNot {
                 appSettings.hasBlockedArtistInCredit(it.artist, it.artistNames)
@@ -1246,6 +1252,13 @@ private fun StreamingHomeBody(
                     artists = artistsFiltered
                 )
             }
+        }
+        val preferredOrder = aiCuratedFeed?.sectionOrder.orEmpty()
+        if (preferredOrder.isEmpty() || filtered.size <= 1) {
+            filtered
+        } else {
+            val rankMap = preferredOrder.mapIndexed { idx, title -> title.trim().lowercase() to idx }.toMap()
+            filtered.sortedBy { section -> rankMap[section.title.trim().lowercase()] ?: (rankMap.size + 1) }
         }
     }
     val homeDownloadingSongIds = vm?.downloadingSongIds?.collectAsState()?.value ?: emptySet()
@@ -1852,6 +1865,75 @@ private fun StreamingHomeBody(
             for (sectionId in sectionOrder) {
                 if (sectionId != "DISCOVER" && isStreamingSectionVisible(sectionId)) {
                     RenderStreamingSection(sectionId)
+                }
+            }
+        }
+
+        // Render optional Gemini AI Personalized Feed shelf right above dynamic sections
+        if (aiCuratedFeed != null && aiCuratedSongs.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ModernSectionTitle(
+                    title = "✨ ${aiCuratedFeed.headline}",
+                    subtitle = aiCuratedFeed.reason,
+                    onPlayAll = { onPlayQueue(aiCuratedSongs, 0, false) },
+                    onShufflePlay = { onShuffleQueue(aiCuratedSongs) }
+                )
+                val aiGridState = rememberLazyGridState()
+                val aiRows = when {
+                    aiCuratedSongs.size >= 8 -> 4
+                    aiCuratedSongs.size >= 4 -> 3
+                    aiCuratedSongs.size >= 2 -> 2
+                    else -> 1
+                }
+                val aiGridHeight = when (aiRows) {
+                    4 -> 348.dp
+                    3 -> 262.dp
+                    2 -> 176.dp
+                    else -> 88.dp
+                }
+                LazyHorizontalGrid(
+                    rows = GridCells.Fixed(aiRows),
+                    state = aiGridState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(aiGridHeight),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = aiCuratedSongs,
+                        key = { "ai_feed_${it.id}" }
+                    ) { song ->
+                        val isDownloading = homeDownloadingSongIds.contains(song.id)
+                        val isDownloaded = homeDownloadedSongIds.contains(song.id)
+                        ModernStreamingSongCard(
+                            song = song,
+                            onClick = {
+                                val index = aiCuratedSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                                onPlayQueue(aiCuratedSongs, index, false)
+                            },
+                            onLongClick = onSongOverflow?.let { callback ->
+                                {
+                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                    callback(song.toLibrarySong())
+                                }
+                            },
+                            widthSizeClass = widthSizeClass,
+                            heightSizeClass = heightSizeClass,
+                            isDownloaded = isDownloaded,
+                            downloadedFileSizeBytes = homeDownloadedSongSizesById[song.id],
+                            isDownloading = isDownloading,
+                            downloadProgress = homeDownloadProgressById[song.id],
+                            onToggleDownload = vm?.let { streamingVm ->
+                                {
+                                    if (!isDownloading && !isDownloaded) {
+                                        streamingVm.downloadSong(song)
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

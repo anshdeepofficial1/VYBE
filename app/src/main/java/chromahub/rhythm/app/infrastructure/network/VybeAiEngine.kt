@@ -418,6 +418,124 @@ object VybeAiEngine {
         result.map { it.trim() }
     }
 
+    data class AiCuratedFeedPlan(
+        val headline: String,
+        val reason: String,
+        val queries: List<String>,
+        val sectionOrder: List<String>,
+        val generatedAtMs: Long
+    )
+
+    private const val FEED_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+
+    fun getCachedFeedPlan(context: Context): AiCuratedFeedPlan? {
+        val file = File(cacheDir(context), "ai_feed_plan.json")
+        if (!file.exists()) return null
+        return runCatching {
+            val plan = gson.fromJson(file.readText(), AiCuratedFeedPlan::class.java)
+            plan?.takeIf { it.headline.isNotBlank() && it.queries.isNotEmpty() }
+        }.getOrNull()
+    }
+
+    internal fun parseCuratedFeedPlan(raw: String, nowMs: Long = System.currentTimeMillis()): AiCuratedFeedPlan? {
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```JSON")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        val startIdx = cleaned.indexOf('{')
+        val endIdx = cleaned.lastIndexOf('}')
+        if (startIdx < 0 || endIdx <= startIdx) return null
+        val obj = runCatching { JsonParser.parseString(cleaned.substring(startIdx, endIdx + 1)) }
+            .getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+
+        val headline = obj.get("headline")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+            .ifBlank { "Made for Your Vibe" }
+        val reason = obj.get("reason")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+            .ifBlank { "Curated from your recent listening taste" }
+
+        fun readStringList(key: String): List<String> =
+            obj.get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+                ?.mapNotNull { elem ->
+                    elem?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+                }
+                ?.distinct()
+                .orEmpty()
+
+        val queries = readStringList("queries").take(4)
+        if (queries.isEmpty()) return null
+        val sectionOrder = readStringList("sectionOrder").take(12)
+        return AiCuratedFeedPlan(
+            headline = headline.take(48),
+            reason = reason.take(140),
+            queries = queries,
+            sectionOrder = sectionOrder,
+            generatedAtMs = nowMs
+        )
+    }
+
+    /**
+     * Analyzes the user's on-device listening taste (top/recent artists, liked/recent tracks)
+     * and returns a personalized Home feed plan using the user's own Gemini API key.
+     * Cached on disk for 6 hours to avoid burning API quota on every app launch.
+     */
+    suspend fun curatePersonalizedFeed(
+        context: Context,
+        topArtists: List<String>,
+        recentTracks: List<String>,
+        availableSectionTitles: List<String>,
+        apiKey: String,
+        forceRefresh: Boolean = false
+    ): Result<AiCuratedFeedPlan> = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        if (cleanKey.isEmpty()) {
+            return@withContext Result.failure(IllegalArgumentException("Add your Google Gemini API key first."))
+        }
+        if (topArtists.isEmpty() && recentTracks.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("Play a few songs first so AI can learn your taste."))
+        }
+
+        val tasteSignature = sha256(
+            (topArtists.take(8) + recentTracks.take(10) + availableSectionTitles.take(12)).joinToString("|")
+        )
+        val cacheFile = File(cacheDir(context), "ai_feed_plan.json")
+        val sigFile = File(cacheDir(context), "ai_feed_sig.txt")
+        if (!forceRefresh && cacheFile.exists() && sigFile.exists()) {
+            val cachedSig = runCatching { sigFile.readText().trim() }.getOrNull()
+            val cachedPlan = getCachedFeedPlan(context)
+            if (cachedPlan != null &&
+                cachedSig == tasteSignature &&
+                (System.currentTimeMillis() - cachedPlan.generatedAtMs) < FEED_CACHE_TTL_MS
+            ) {
+                return@withContext Result.success(cachedPlan)
+            }
+        }
+
+        val systemInstruction =
+            "You are VYBE AI Home Feed Curator. Study the listener's recent artists and tracks, then design a custom Home feed. " +
+                "Return ONLY valid JSON with exact keys: " +
+                "{\"headline\":\"3-6 word catchy vibe title\",\"reason\":\"one short friendly sentence\",\"queries\":[\"3-4 specific music search queries matching taste and introducing fresh adjacent tracks\"],\"sectionOrder\":[\"matching section titles from availableSections ordered best-first\"]}. " +
+                "No markdown fences, no commentary."
+
+        val prompt = buildString {
+            if (topArtists.isNotEmpty()) append("Top artists: ${topArtists.take(10).joinToString(", ")}\n")
+            if (recentTracks.isNotEmpty()) append("Recent/liked tracks: ${recentTracks.take(12).joinToString(", ")}\n")
+            if (availableSectionTitles.isNotEmpty()) append("availableSections: ${availableSectionTitles.take(14).joinToString(" | ")}")
+        }
+
+        val raw = callGeminiInteractions(cleanKey, systemInstruction, prompt)
+            .getOrElse { return@withContext Result.failure(it) }
+        val plan = parseCuratedFeedPlan(raw)
+            ?: return@withContext Result.failure(IllegalStateException("Could not parse AI feed plan."))
+
+        runCatching {
+            cacheFile.writeText(gson.toJson(plan))
+            sigFile.writeText(tasteSignature)
+        }
+        Result.success(plan)
+    }
+
     suspend fun suggestTracksForMood(
         moodPrompt: String,
         apiKey: String

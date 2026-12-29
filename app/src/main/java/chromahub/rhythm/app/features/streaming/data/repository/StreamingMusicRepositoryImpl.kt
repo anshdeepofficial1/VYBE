@@ -2263,6 +2263,7 @@ class StreamingMusicRepositoryImpl(
             if (candidate.id == songId || !candidate.isPlayable) return false
             if (appSettings.hasBlockedArtistInCredit(candidate.artist, candidate.artistNames)) return false
             if (!seedIsPhonk && isPhonkOrFunkTrack(candidate)) return false
+            if (chromahub.rhythm.app.util.RelatedTrackFilter.isDuplicateTitle(seedSong?.title, candidate.title)) return false
             return true
         }
 
@@ -2280,20 +2281,26 @@ class StreamingMusicRepositoryImpl(
             } else {
                 sameArtist + sameGenre + filtered
             }
-            return prioritized.distinctBy { it.id }.take(limit.coerceAtLeast(1))
+            return chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+                seedTitle = seed.title,
+                candidates = prioritized,
+                titleSelector = { it.title },
+                idSelector = { it.id }
+            ).take(limit.coerceAtLeast(1))
         }
 
         val decodedSong = decodeSongId(songId)
         val serviceId = decodedSong?.first ?: activeServiceId()
+        val fetchLimit = maxOf(limit * 2, 40)
         val providerTracks = if (decodedSong != null) {
             when (serviceId) {
-                StreamingServiceId.SUBSONIC -> subsonicClient.getRelatedTracks(decodedSong.second, limit)
-                StreamingServiceId.JELLYFIN -> jellyfinClient.getRelatedTracks(decodedSong.second, limit)
-                StreamingServiceId.YOUTUBE_MUSIC -> youtubeMusicClient.getRelatedSongs(decodedSong.second, limit)
+                StreamingServiceId.SUBSONIC -> subsonicClient.getRelatedTracks(decodedSong.second, fetchLimit)
+                StreamingServiceId.JELLYFIN -> jellyfinClient.getRelatedTracks(decodedSong.second, fetchLimit)
+                StreamingServiceId.YOUTUBE_MUSIC -> youtubeMusicClient.getRelatedSongs(decodedSong.second, fetchLimit)
                 StreamingServiceId.JIOSAAVN -> {
                     val artist = seedSong?.artist.orEmpty()
                     Result.success(
-                        jioSaavnClient.searchTracks(artist, limit + 1)
+                        jioSaavnClient.searchTracks(artist, fetchLimit + 1)
                             .filter { it.id != decodedSong.second }
                             .map { it.toProviderSong() }
                     )
@@ -2302,10 +2309,14 @@ class StreamingMusicRepositoryImpl(
             }.getOrElse { emptyList() }
         } else emptyList()
 
-        val directRelated = providerTracks
-            .map { mapProviderSong(serviceId, it) }
-            .filter(::isAllowedRelated)
-            .distinctBy { it.id }
+        val directRelated = chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+            seedTitle = seedSong?.title,
+            candidates = providerTracks
+                .map { mapProviderSong(serviceId, it) }
+                .filter(::isAllowedRelated),
+            titleSelector = { it.title },
+            idSelector = { it.id }
+        )
 
         val minDesired = (limit / 2).coerceAtLeast(5)
         if (directRelated.size >= minDesired || seedSong == null) {
@@ -2314,7 +2325,7 @@ class StreamingMusicRepositoryImpl(
 
         val artistMatches = if (seedSong.artist.isNotBlank()) {
             runCatching {
-                getArtistTopTracks(buildArtistId(serviceId, seedSong.artist), limit)
+                getArtistTopTracks(buildArtistId(serviceId, seedSong.artist), fetchLimit)
             }.getOrDefault(emptyList()).filter(::isAllowedRelated)
         } else emptyList()
 
@@ -2324,9 +2335,12 @@ class StreamingMusicRepositoryImpl(
             }.getOrDefault(emptyList()).filter(::isAllowedRelated)
         } else emptyList()
 
-        return (directRelated + artistMatches + searchFallback)
-            .distinctBy { it.id }
-            .take(limit.coerceAtLeast(1))
+        return chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+            seedTitle = seedSong.title,
+            candidates = directRelated + artistMatches + searchFallback,
+            titleSelector = { it.title },
+            idSelector = { it.id }
+        ).take(limit.coerceAtLeast(1))
     }
 
     override suspend fun getArtistTopTracks(artistId: String, limit: Int): List<StreamingSong> {

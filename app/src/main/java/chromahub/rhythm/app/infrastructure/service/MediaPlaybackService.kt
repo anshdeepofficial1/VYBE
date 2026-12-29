@@ -924,10 +924,12 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                 }
             }
 
-            updateForegroundNotification(
-                getString(chromahub.rhythm.app.R.string.service_rhythm_music),
-                getString(chromahub.rhythm.app.R.string.service_ready)
-            )
+            if (isForegroundServiceActive) {
+                updateForegroundNotification(
+                    getString(chromahub.rhythm.app.R.string.service_rhythm_music),
+                    getString(chromahub.rhythm.app.R.string.service_ready)
+                )
+            }
 
             Log.d(TAG, "Service initialized successfully")
         } catch (e: Exception) {
@@ -3128,6 +3130,10 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         super.onShuffleModeEnabledChanged(shuffleModeEnabled)
         Log.d(TAG, "Shuffle mode changed to: $shuffleModeEnabled")
 
+        if (appSettings.shuffleModePersistence.value && appSettings.shuffleUsesExoplayer.value) {
+            appSettings.setSavedShuffleState(shuffleModeEnabled)
+        }
+
         // Broadcast explicit shuffle state updates so UI can reconcile queue order immediately.
         val intent = Intent(ACTION_SHUFFLE_STATE_CHANGED).apply {
             setPackage(packageName)
@@ -3142,6 +3148,9 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
     override fun onRepeatModeChanged(repeatMode: Int) {
         super<Player.Listener>.onRepeatModeChanged(repeatMode)
         Log.d(TAG, "Repeat mode changed to: $repeatMode")
+        if (appSettings.repeatModePersistence.value) {
+            appSettings.setSavedRepeatMode(repeatMode)
+        }
         // Use debounced update to prevent rapid UI changes
         scheduleCustomLayoutUpdate(100)
     }

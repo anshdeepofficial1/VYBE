@@ -205,6 +205,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_GEMINI_MOOD_DJ_ENABLED = "gemini_mood_dj_enabled"
         private const val KEY_GEMINI_LISTENING_SUMMARY_ENABLED = "gemini_listening_summary_enabled"
         private const val KEY_GEMINI_SMART_EQ_ENABLED = "gemini_smart_eq_enabled"
+        private const val KEY_GEMINI_FEED_CURATOR_ENABLED = "gemini_feed_curator_enabled"
         
         // Theme Settings
         private const val KEY_USE_SYSTEM_THEME = "use_system_theme"
@@ -890,6 +891,9 @@ class AppSettings private constructor(context: Context) {
 
     private val _geminiSmartEqEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_SMART_EQ_ENABLED, true))
     val geminiSmartEqEnabled: StateFlow<Boolean> = _geminiSmartEqEnabled.asStateFlow()
+
+    private val _geminiFeedCuratorEnabled = MutableStateFlow(prefs.getBoolean(KEY_GEMINI_FEED_CURATOR_ENABLED, true))
+    val geminiFeedCuratorEnabled: StateFlow<Boolean> = _geminiFeedCuratorEnabled.asStateFlow()
     
     private val _keepScreenOnLyrics = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SCREEN_ON_LYRICS, false))
     val keepScreenOnLyrics: StateFlow<Boolean> = _keepScreenOnLyrics.asStateFlow()
@@ -1451,7 +1455,7 @@ class AppSettings private constructor(context: Context) {
     private val _shuffleModePersistence = MutableStateFlow(prefs.getBoolean(KEY_SHUFFLE_MODE_PERSISTENCE, true))
     val shuffleModePersistence: StateFlow<Boolean> = _shuffleModePersistence.asStateFlow()
     
-    private val _keepShuffleOnSelection = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SHUFFLE_ON_SELECTION, false))
+    private val _keepShuffleOnSelection = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SHUFFLE_ON_SELECTION, true))
     val keepShuffleOnSelection: StateFlow<Boolean> = _keepShuffleOnSelection.asStateFlow()
     
     private val _savedShuffleState = MutableStateFlow(prefs.getBoolean(KEY_SAVED_SHUFFLE_STATE, false))
@@ -2905,6 +2909,11 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     fun setGeminiSmartEqEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_GEMINI_SMART_EQ_ENABLED, enabled) }
         _geminiSmartEqEnabled.value = enabled
+    }
+
+    fun setGeminiFeedCuratorEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GEMINI_FEED_CURATOR_ENABLED, enabled) }
+        _geminiFeedCuratorEnabled.value = enabled
     }
     
     fun setKeepScreenOnLyrics(enabled: Boolean) {
@@ -6171,6 +6180,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _geminiMoodDjEnabled.value = prefs.getBoolean(KEY_GEMINI_MOOD_DJ_ENABLED, true)
         _geminiListeningSummaryEnabled.value = prefs.getBoolean(KEY_GEMINI_LISTENING_SUMMARY_ENABLED, true)
         _geminiSmartEqEnabled.value = prefs.getBoolean(KEY_GEMINI_SMART_EQ_ENABLED, true)
+        _geminiFeedCuratorEnabled.value = prefs.getBoolean(KEY_GEMINI_FEED_CURATOR_ENABLED, true)
         _searchHistory.value = prefs.getString(KEY_SEARCH_HISTORY, null)
         _showKeyboardOnSearchOpen.value = prefs.getBoolean(KEY_SHOW_KEYBOARD_ON_SEARCH_OPEN, true)
         _playlists.value = prefs.getString(KEY_PLAYLISTS, null)

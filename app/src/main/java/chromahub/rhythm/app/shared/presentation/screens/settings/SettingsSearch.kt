@@ -514,6 +514,16 @@ fun buildSettingsSearchIndex(context: Context): List<SearchableSettingItem> {
             settingKey = "geminiSmartEqEnabled"
         ))
         add(SearchableSettingItem(
+            id = "vybe_ai_feed_curator",
+            title = context.getString(R.string.vybe_ai_feed_curator_title),
+            description = context.getString(R.string.vybe_ai_feed_curator_desc),
+            keywords = listOf("ai", "feed", "home", "customize", "personalized", "recommendations", "curator", "labs"),
+            icon = MaterialSymbolIcon("recommend"),
+            route = SettingsRoutes.LABS,
+            parentScreen = context.getString(R.string.settings_labs),
+            settingKey = "geminiFeedCuratorEnabled"
+        ))
+        add(SearchableSettingItem(
             id = "lyrics_source",
             title = context.getString(R.string.lyrics_source_priority),
             description = context.getString(R.string.playback_lyrics_priority_desc),

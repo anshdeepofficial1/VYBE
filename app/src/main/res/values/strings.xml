@@ -154,15 +154,15 @@
     <string name="notification_media_scan_stage_songs">Scanning storage for audio files…</string>
     <string name="notification_media_scan_stage_saving">Building track metadata index…</string>
     <string name="notification_media_scan_stage_finishing">Finalizing audio library database…</string>
-    <string name="notification_media_scan_complete_pending_setup">Library scan finished. Library is ready.</string>
+    <string name="notification_media_scan_complete_pending_setup">Library scan finished.</string>
     <string name="notification_media_scan_cancelled">Library scan was cancelled.</string>
     <string name="notification_media_scan_failed">Library scan failed. Check storage permissions.</string>
     <string name="notification_playlist_export_title">Playlist Backup</string>
     <string name="notification_playlist_import_title">Playlist Import</string>
     <string name="notification_library_setup_title">Library Optimization</string>
     <plurals name="notification_library_setup_complete_summary">
-        <item quantity="one">Library is ready: %1$d track, %2$d albums, %3$d artists</item>
-        <item quantity="other">Library is ready: %1$d tracks, %2$d albums, %3$d artists</item>
+        <item quantity="one">Library updated: %1$d track, %2$d albums, %3$d artists</item>
+        <item quantity="other">Library updated: %1$d tracks, %2$d albums, %3$d artists</item>
     </plurals>
     <string name="notification_playlist_not_found">Export aborted: target playlist was not found.</string>
     <string name="notification_no_playlists_to_export">Export aborted: no playlists found to backup.</string>
@@ -963,7 +963,7 @@
     <string name="service_rhythm_pulse_desc">Friendly listening reminders and tips from VYBE</string>
     <string name="service_rhythm_guard_alerts_desc">Safety alerts from VYBE Guard</string>
     <string name="service_rhythm_guard_timers_desc">VYBE Guard break and timeout reminders</string>
-    <string name="service_ready">VYBE is ready.</string>
+    <string name="service_ready">No track playing</string>
     <string name="service_init_failed">VYBE could not start. Please reopen the app.</string>
 <string name="crash_bug_report">Bug Report</string>
     <string name="crash_restart_app">Restart App</string>
@@ -3147,4 +3147,6 @@
     <string name="vybe_ai_clear_cache_title">Clear AI Cache</string>
     <string name="vybe_ai_clear_cache_size">Cached locally: %1$d KB — tap to clear</string>
     <string name="vybe_ai_clear_cache_empty">No cached AI conversions or Music DNA summaries yet</string>
+    <string name="vybe_ai_feed_curator_title">AI Personalized Home Feed</string>
+    <string name="vybe_ai_feed_curator_desc">Automatically analyzes your listening taste with your Gemini key to curate a custom Home shelf and reorder sections to match your vibe</string>
 </resources>

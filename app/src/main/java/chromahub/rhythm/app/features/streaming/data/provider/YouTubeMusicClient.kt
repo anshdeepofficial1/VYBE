@@ -688,20 +688,22 @@ class YouTubeMusicClient(private val context: Context) {
                 }.recoverCatching {
                     YouTube.next(WatchEndpoint(videoId = videoId)).getOrThrow()
                 }.getOrThrow()
-                result.items.firstOrNull { it.id == videoId }?.let { target ->
+                val seedTitle = result.items.firstOrNull { it.id == videoId }?.let { target ->
                     val alb = target.album
                     if (alb != null && alb.name.isNotBlank()) {
                         songAlbumCache[videoId] = alb.name
                         songAlbumIdCache[videoId] = alb.id
                     }
+                    target.title
                 }
-                result.items
-                    .asSequence()
-                    .filter { it.id != videoId }
-                    .distinctBy { it.id }
+                chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+                    seedTitle = seedTitle,
+                    candidates = result.items.filter { it.id != videoId },
+                    titleSelector = { it.title },
+                    idSelector = { it.id }
+                )
                     .take(limit.coerceAtLeast(1))
                     .map { it.toProviderSong() }
-                    .toList()
             }
         }
 

@@ -350,7 +350,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         audioDeviceManager.currentDevice
     ) { songOffset, globalOffset, autoBtLatency, activeDevice ->
         val isBluetooth = activeDevice?.id?.startsWith(AudioDeviceManager.DEVICE_BLUETOOTH_PREFIX) == true
-        val btCompensation = if (autoBtLatency && isBluetooth) -220 else 0
+        val btCompensation = if (autoBtLatency && isBluetooth) -140 else 0
         (songOffset + globalOffset + btCompensation).coerceIn(-8000, 8000)
     }.stateIn(
         scope = viewModelScope,
@@ -1016,6 +1016,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     // For tracking progress 
     private var progressUpdateJob: Job? = null
     private var playbackWatchdogJob: Job? = null
+    @Volatile
+    private var activePlayQueueJob: Job? = null
 
     // Selected song for adding to playlist
     private val _selectedSongForPlaylist = MutableStateFlow<Song?>(null)
@@ -2828,12 +2830,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     val context = getApplication<Application>()
                     when {
                         refreshCompletedSuccessfully && showMediaScanLoader && previousSongCount == 0 -> {
-                            showOperationResultNotification(
-                                notificationId = MEDIA_SCAN_NOTIFICATION_ID,
-                                title = context.getString(R.string.notification_media_scan_title),
-                                content = context.getString(R.string.notification_media_scan_complete_pending_setup),
-                                isError = false
-                            )
+                            // Intentionally silent: avoid showing "Library is ready" banner notifications.
                         }
 
                         refreshCancelled -> {
@@ -4824,6 +4821,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         override fun onRepeatModeChanged(repeatMode: Int) {
             Log.d(TAG, "Repeat mode changed: $repeatMode")
             _repeatMode.value = repeatMode
+            if (appSettings.repeatModePersistence.value) {
+                appSettings.setSavedRepeatMode(repeatMode)
+            }
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -4852,7 +4852,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 if (playing) {
                     while (isActive) {
                         updateProgress()
-                        delay(50) // Update every 50ms for tight playback & lyrics sync
+                        delay(33) // Poll at ~30 Hz for tight playback & lyrics sync
                     }
                 } else {
                     // Update one last time when paused/stopped
@@ -5663,11 +5663,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             else -> (artistPool + genrePool + recommended) // ARTIST_THEN_GENRE default
         }
 
-        val deduped = combined
-            .distinctBy { it.id }
-            .filter { it.id != song.id }
-            .sortedByDescending { score(it) }
-            .take(maxSize)
+        val deduped = chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+            seedTitle = song.title,
+            candidates = combined.sortedByDescending { score(it) },
+            titleSelector = { it.title },
+            idSelector = { it.id }
+        ).take(maxSize)
 
         val finalQueue = listOf(song) + deduped
 
@@ -5772,37 +5773,42 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val recentIds = _recentlyPlayed.value.take(30).map { it.id }.toSet()
         val preferredIds = getRecommendedSongs().map { it.id }.toSet()
 
-        val similar = pool.asSequence()
-            .filter { candidate ->
-                candidate.id != song.id &&
-                    !appSettings.hasBlockedArtistInCredit(candidate.artist) &&
-                    (seedIsPhonk || !(
-                        candidate.title.contains("phonk", ignoreCase = true) ||
-                            candidate.genre?.contains("phonk", ignoreCase = true) == true
-                        ))
-            }
-            .sortedByDescending { candidate ->
-                var score = (playCounts[candidate.id] ?: 0) * 3
-                if (chromahub.rhythm.app.util.ArtistCollaborationUtils.isEquivalentArtistName(candidate.artist, song.artist)) {
-                    score += 80
+        val similar = chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+            seedTitle = song.title,
+            candidates = pool.asSequence()
+                .filter { candidate ->
+                    candidate.id != song.id &&
+                        !appSettings.hasBlockedArtistInCredit(candidate.artist) &&
+                        (seedIsPhonk || !(
+                            candidate.title.contains("phonk", ignoreCase = true) ||
+                                candidate.genre?.contains("phonk", ignoreCase = true) == true
+                            ))
                 }
-                if (candidate.album.isNotBlank() && candidate.album.equals(song.album, ignoreCase = true)) {
-                    score += 45
+                .sortedByDescending { candidate ->
+                    var score = (playCounts[candidate.id] ?: 0) * 3
+                    if (chromahub.rhythm.app.util.ArtistCollaborationUtils.isEquivalentArtistName(candidate.artist, song.artist)) {
+                        score += 80
+                    }
+                    if (candidate.album.isNotBlank() && candidate.album.equals(song.album, ignoreCase = true)) {
+                        score += 45
+                    }
+                    val candidateGenres = GenreUtils.splitGenres(candidate.genre ?: "").map { it.lowercase() }
+                    if (seedGenres.isNotEmpty() && candidateGenres.any { it in seedGenres }) {
+                        score += 35
+                    }
+                    if (candidate.id in favorites) score += 28
+                    if (candidate.id in preferredIds) score += 22
+                    if (candidate.id in recentIds) score += 12
+                    score
                 }
-                val candidateGenres = GenreUtils.splitGenres(candidate.genre ?: "").map { it.lowercase() }
-                if (seedGenres.isNotEmpty() && candidateGenres.any { it in seedGenres }) {
-                    score += 35
-                }
-                if (candidate.id in favorites) score += 28
-                if (candidate.id in preferredIds) score += 22
-                if (candidate.id in recentIds) score += 12
-                score
-            }
-            .take(24)
-            .toList()
+                .toList(),
+            titleSelector = { it.title },
+            idSelector = { it.id }
+        ).take(24)
 
+        val keepShuffle = appSettings.keepShuffleOnSelection.value && _isShuffleEnabled.value
         val finalQueue = listOf(song) + similar
-        playQueue(finalQueue, enableShuffle = false, startIndex = 0, pinStartIndex = true)
+        playQueue(finalQueue, enableShuffle = keepShuffle, startIndex = 0, pinStartIndex = true)
     }
 
     fun playSongFromSearch(song: Song, searchContextSongs: List<Song>) {
@@ -6369,7 +6375,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
         
         // Build media items on a background thread to avoid blocking the main thread
-        viewModelScope.launch(Dispatchers.Default) {
+        activePlayQueueJob = viewModelScope.launch(Dispatchers.Default) {
             try {
                 val useExoPlayerShuffle = appSettings.shuffleUsesExoplayer.value
                 val isManualShuffle = enableShuffle == true && !useExoPlayerShuffle
@@ -9526,6 +9532,52 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     
+    /**
+     * Appends related radio tracks behind [seedSongId] only after any in-flight playQueue()
+     * replacement finishes, preventing controller.clearMediaItems() from wiping the mix back
+     * down to a single repeating song. Also skips duplicate base titles against the queue.
+     */
+    fun appendRelatedTracksForSeed(seedSongId: String, songs: List<Song>) {
+        if (songs.isEmpty()) return
+        viewModelScope.launch {
+            activePlayQueueJob?.join()
+            var attempts = 0
+            while (_currentSong.value?.id != seedSongId && attempts < 10) {
+                delay(50)
+                activePlayQueueJob?.join()
+                attempts++
+            }
+            val activeSong = _currentSong.value ?: return@launch
+            if (activeSong.id != seedSongId) {
+                Log.d(TAG, "Skipping stale related mix for $seedSongId (now playing ${activeSong.id})")
+                return@launch
+            }
+            val existingSongs = _currentQueue.value.songs
+            val existingIds = existingSongs.map { it.id }.toSet()
+            val existingTitles = existingSongs
+                .map { chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(it.title) }
+                .filter { it.isNotBlank() }
+                .toSet()
+
+            val deduped = chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+                seedTitle = activeSong.title,
+                candidates = songs.filter { cand ->
+                    cand.id !in existingIds &&
+                        chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(cand.title) !in existingTitles
+                },
+                titleSelector = { it.title },
+                idSelector = { it.id }
+            )
+            if (deduped.isEmpty()) return@launch
+            val toAppend = if (_isShuffleEnabled.value && !appSettings.shuffleUsesExoplayer.value) {
+                deduped.shuffled()
+            } else {
+                deduped
+            }
+            addSongsToQueue(toAppend)
+        }
+    }
+
     /**
      * Add multiple songs to the queue
      */

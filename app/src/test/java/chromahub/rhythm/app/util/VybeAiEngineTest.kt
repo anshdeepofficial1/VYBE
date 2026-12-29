@@ -113,4 +113,27 @@ class VybeAiEngineTest {
         assertTrue(updated.contains("\"timestamp\":1000"))
         assertTrue(updated.contains("\"endtime\":2200"))
     }
+
+    @Test
+    fun parseCuratedFeedPlan_parsesValidAndFencedJsonAndRejectsInvalid() {
+        val valid = """
+            ```json
+            {
+              "headline": "Late-Night Punjabi & Chill",
+              "reason": "Matched to your top Punjabi and melodic listens.",
+              "queries": ["punjabi chill late night", "karan aujla acoustic", "soft hindi indie"],
+              "sectionOrder": ["Quick picks", "Albums for you"]
+            }
+            ```
+        """.trimIndent()
+        val parsed = VybeAiEngine.parseCuratedFeedPlan(valid, nowMs = 12345L)
+        assertNotNull(parsed)
+        assertEquals("Late-Night Punjabi & Chill", parsed?.headline)
+        assertEquals(3, parsed?.queries?.size)
+        assertEquals(listOf("Quick picks", "Albums for you"), parsed?.sectionOrder)
+        assertEquals(12345L, parsed?.generatedAtMs)
+
+        assertNull(VybeAiEngine.parseCuratedFeedPlan("{\"headline\":\"Empty Queries\",\"queries\":[]}"))
+        assertNull(VybeAiEngine.parseCuratedFeedPlan("not json at all"))
+    }
 }

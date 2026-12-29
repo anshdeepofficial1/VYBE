@@ -98,6 +98,11 @@ class RhythmApplication : Application(), ImageLoaderFactory {
         
         Log.d(TAG, "RhythmApplication initialization complete")
         
+        // Schedule periodic background new-release checks so alerts arrive even when app is closed.
+        CoroutineScope(Dispatchers.IO).launch {
+            chromahub.rhythm.app.worker.ArtistReleaseWorker.schedulePeriodic(applicationContext)
+        }
+
         // Trim caches on startup so storage stays within the user's chosen limit
         // even if the app was force-stopped (onDestroy trim never ran). Gated to
         // at most once per day so low-end devices don't walk the cache directories

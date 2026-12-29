@@ -90,8 +90,9 @@ private sealed class SyntacticLrc {
         private fun parseTime(match: MatchResult, second: Boolean): ULong {
             val offset = if (second) 3 else 0
             val minute = match.groupValues[offset+1].toULong()
-            val milliseconds = ((match.groupValues[offset+2] + match.groupValues[offset+3]
-                .replace(':', '.')).toDouble() * 1000L).toULong()
+            val milliseconds = kotlin.math.round(
+                (match.groupValues[offset + 2] + match.groupValues[offset + 3].replace(':', '.')).toDouble() * 1000.0
+            ).toULong()
             return minute * 60u * 1000u + milliseconds
         }
 

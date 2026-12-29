@@ -208,6 +208,7 @@ fun LabsSettingsScreen(
     val geminiMoodDjEnabled by appSettings.geminiMoodDjEnabled.collectAsState()
     val geminiListeningSummaryEnabled by appSettings.geminiListeningSummaryEnabled.collectAsState()
     val geminiSmartEqEnabled by appSettings.geminiSmartEqEnabled.collectAsState()
+    val geminiFeedCuratorEnabled by appSettings.geminiFeedCuratorEnabled.collectAsState()
     val hasGeminiKey = geminiApiKey.isNotBlank()
 
     var showGeminiKeyDialog by remember { mutableStateOf(false) }
@@ -322,6 +323,18 @@ fun LabsSettingsScreen(
                             onToggleChange = { appSettings.setGeminiSmartEqEnabled(it) },
                             onClick = {
                                 if (geminiSmartEqEnabled) showGeminiSmartEqDialog = true
+                            }
+                        ),
+                        SettingItem(
+                            icon = MaterialSymbolIcon("recommend"),
+                            title = context.getString(R.string.vybe_ai_feed_curator_title),
+                            description = context.getString(R.string.vybe_ai_feed_curator_desc),
+                            toggleState = geminiFeedCuratorEnabled,
+                            onToggleChange = { enabled ->
+                                appSettings.setGeminiFeedCuratorEnabled(enabled)
+                                if (enabled && !hasGeminiKey) {
+                                    showGeminiKeyDialog = true
+                                }
                             }
                         ),
                         SettingItem(

@@ -103,7 +103,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
     private val notificationManager = StreamingNotificationManager(application)
     private var playbackHandler: ((List<StreamingSong>, Int) -> Unit)? = null
     private var pendingPlayback: Pair<List<StreamingSong>, Int>? = null
-    private var appendQueueHandler: ((List<StreamingSong>) -> Unit)? = null
+    private var appendQueueHandler: ((String, List<StreamingSong>) -> Unit)? = null
     private var seekProgressHandler: ((Float) -> Unit)? = null
     private var seekPositionHandler: ((Long) -> Unit)? = null
     private var wasOffline: Boolean? = null
@@ -431,6 +431,19 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
     // Queue
     private val _queue = MutableStateFlow<List<StreamingSong>>(emptyList())
     val queue: StateFlow<List<StreamingSong>> = _queue.asStateFlow()
+
+    private val _aiCuratedFeed = MutableStateFlow<chromahub.rhythm.app.infrastructure.network.VybeAiEngine.AiCuratedFeedPlan?>(
+        chromahub.rhythm.app.infrastructure.network.VybeAiEngine.getCachedFeedPlan(application)
+    )
+    val aiCuratedFeed: StateFlow<chromahub.rhythm.app.infrastructure.network.VybeAiEngine.AiCuratedFeedPlan?> = _aiCuratedFeed.asStateFlow()
+
+    private val _aiCuratedSongs = MutableStateFlow<List<StreamingSong>>(emptyList())
+    val aiCuratedSongs: StateFlow<List<StreamingSong>> = _aiCuratedSongs.asStateFlow()
+
+    private val _isCuratingAiFeed = MutableStateFlow(false)
+    val isCuratingAiFeed: StateFlow<Boolean> = _isCuratingAiFeed.asStateFlow()
+
+    private var aiFeedJob: Job? = null
     
     // Search state
     private val _searchQuery = MutableStateFlow("")
@@ -861,7 +874,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    fun setAppendQueueHandler(handler: ((List<StreamingSong>) -> Unit)?) {
+    fun setAppendQueueHandler(handler: ((String, List<StreamingSong>) -> Unit)?) {
         appendQueueHandler = handler
     }
 
@@ -1018,14 +1031,29 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
                 }
 
                 try {
+                    val artistSeeds = (_likedSongs.value + _recommendations.value + _downloadedSongs.value)
+                        .distinctBy { it.id }
+                        .take(40)
+                        .map { s ->
+                            chromahub.rhythm.app.shared.data.model.Song(
+                                id = s.id,
+                                title = s.title,
+                                artist = s.artist,
+                                album = s.album,
+                                duration = s.duration,
+                                uri = android.net.Uri.EMPTY
+                            )
+                        }
                     chromahub.rhythm.app.util.ArtistReleaseNotificationManager.checkAndNotify(
                         context = getApplication(),
                         newReleases = newReleases,
+                        recentSongs = artistSeeds,
                         followedArtists = _followedArtists.value
                     )
                 } catch (e: Exception) {
                     Log.w("StreamingMusicViewModel", "Failed checking new release notifications", e)
                 }
+                refreshAiCuratedFeed(forceRefresh = false)
             } catch (e: Exception) {
                 Log.e("StreamingMusicViewModel", "loadHomeContent failed", e)
                 val isNetworkDown = !NetworkUtils.isNetworkAvailable(getApplication())
@@ -1647,6 +1675,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
             if (s.id == seed.id || !s.isPlayable) return false
             if (appSettings.hasBlockedArtistInCredit(s.artist, s.artistNames)) return false
             if (!seedIsPhonk && isPhonkTrack(s)) return false
+            if (chromahub.rhythm.app.util.RelatedTrackFilter.isDuplicateTitle(seed.title, s.title)) return false
             return true
         }
 
@@ -1678,24 +1707,32 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
 
         val interleaved = ArrayList<StreamingSong>(limit)
         val seenIds = HashSet<String>()
+        val seenTitles = HashSet<String>()
         seenIds.add(seed.id)
+        val seedTitleKey = chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(seed.title)
+        if (seedTitleKey.isNotBlank()) seenTitles.add(seedTitleKey)
         var simIdx = 0
         var prefIdx = 0
+
+        fun tryAddUnique(item: StreamingSong): Boolean {
+            val titleKey = chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(item.title)
+            if (item.id in seenIds) return false
+            if (titleKey.isNotBlank() && titleKey in seenTitles) return false
+            seenIds.add(item.id)
+            if (titleKey.isNotBlank()) seenTitles.add(titleKey)
+            interleaved.add(item)
+            return true
+        }
 
         while (interleaved.size < limit && (simIdx < cleanSimilar.size || prefIdx < scoredPreferences.size)) {
             var addedSim = 0
             while (addedSim < 2 && simIdx < cleanSimilar.size && interleaved.size < limit) {
-                val item = cleanSimilar[simIdx++]
-                if (seenIds.add(item.id)) {
-                    interleaved.add(item)
+                if (tryAddUnique(cleanSimilar[simIdx++])) {
                     addedSim++
                 }
             }
-            if (prefIdx < scoredPreferences.size && interleaved.size < limit) {
-                val pref = scoredPreferences[prefIdx++]
-                if (seenIds.add(pref.id)) {
-                    interleaved.add(pref)
-                }
+            while (prefIdx < scoredPreferences.size && interleaved.size < limit) {
+                if (tryAddUnique(scoredPreferences[prefIdx++])) break
             }
         }
         return interleaved
@@ -1724,7 +1761,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
         // user preference songs (excluding blocked artists & mismatched phonk), guarded against races.
         viewModelScope.launch {
             try {
-                val similar = repository.getRelatedTracks(song.id, limit = 25)
+                val similar = repository.getRelatedTracks(song.id, limit = 30)
                 if (requestId != playRequestSequence.get()) return@launch
 
                 val preferencePool = (_likedSongs.value + _recommendations.value + _downloadedSongs.value + _allSongs.value)
@@ -1739,10 +1776,77 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
                 if (requestId == playRequestSequence.get() && curatedMix.isNotEmpty()) {
                     val currentHead = _queue.value.firstOrNull() ?: song
                     _queue.value = (listOf(currentHead) + curatedMix).distinctBy { it.id }
-                    appendQueueHandler?.invoke(curatedMix)
+                    appendQueueHandler?.invoke(song.id, curatedMix)
                 }
             } catch (e: Exception) {
                 Log.w("StreamingMusicVM", "Failed to build smart Up Next queue for ${song.id}", e)
+            }
+        }
+    }
+
+    fun refreshAiCuratedFeed(forceRefresh: Boolean = false) {
+        val apiKey = appSettings.geminiLyricsApiKey.value.trim()
+        if (!appSettings.geminiLyricsEnabled.value || !appSettings.geminiFeedCuratorEnabled.value || apiKey.isEmpty()) {
+            _aiCuratedFeed.value = null
+            _aiCuratedSongs.value = emptyList()
+            return
+        }
+        if (aiFeedJob?.isActive == true && !forceRefresh) return
+        aiFeedJob?.cancel()
+        aiFeedJob = viewModelScope.launch(Dispatchers.IO) {
+            _isCuratingAiFeed.value = true
+            try {
+                val tasteSongs = (_likedSongs.value + _downloadedSongs.value + _allSongs.value + _recommendations.value)
+                    .filterNot { appSettings.hasBlockedArtistInCredit(it.artist, it.artistNames) }
+                    .distinctBy { it.id }
+                val topArtists = tasteSongs
+                    .flatMap { song ->
+                        song.artistNames.ifEmpty { listOf(song.artist) }
+                    }
+                    .map(String::trim)
+                    .filter { it.isNotBlank() && !it.equals("Unknown Artist", ignoreCase = true) }
+                    .groupingBy { it }
+                    .eachCount()
+                    .entries
+                    .sortedByDescending { it.value }
+                    .take(10)
+                    .map { it.key }
+                val recentTracks = tasteSongs
+                    .take(12)
+                    .map { "${it.title} - ${it.artist}".trim() }
+                val sectionTitles = _homeSections.value.map { it.title }.filter { it.isNotBlank() }
+
+                val plan = chromahub.rhythm.app.infrastructure.network.VybeAiEngine.curatePersonalizedFeed(
+                    context = getApplication(),
+                    topArtists = topArtists,
+                    recentTracks = recentTracks,
+                    availableSectionTitles = sectionTitles,
+                    apiKey = apiKey,
+                    forceRefresh = forceRefresh
+                ).getOrNull() ?: return@launch
+
+                _aiCuratedFeed.value = plan
+                val resolved = ArrayList<StreamingSong>()
+                for (query in plan.queries.take(4)) {
+                    val hits = runCatching { repository.searchSongs(query) }
+                        .getOrDefault(emptyList())
+                        .filterIsInstance<StreamingSong>()
+                        .filterNot { appSettings.hasBlockedArtistInCredit(it.artist, it.artistNames) }
+                        .take(5)
+                    resolved.addAll(hits)
+                }
+                val fallback = tasteSongs.take(12)
+                val distinctCurated = chromahub.rhythm.app.util.RelatedTrackFilter.filterDistinctRelated(
+                    seedTitle = null,
+                    candidates = resolved + fallback,
+                    titleSelector = { it.title },
+                    idSelector = { it.id }
+                ).take(16)
+                _aiCuratedSongs.value = distinctCurated
+            } catch (e: Exception) {
+                Log.w("StreamingMusicViewModel", "AI feed curation skipped: ${e.message}")
+            } finally {
+                _isCuratingAiFeed.value = false
             }
         }
     }

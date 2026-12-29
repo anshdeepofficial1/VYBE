@@ -94,24 +94,39 @@ fun rememberSmoothPlaybackPositionMs(
             livePosMs = latestBasePosMs
             return@LaunchedEffect
         }
-        livePosMs = latestBasePosMs
+        var lastObservedBaseMs = latestBasePosMs
+        var lastBaseChangeFrameMs = 0L
         var lastFrameMs = 0L
+        livePosMs = lastObservedBaseMs
         while (true) {
             withFrameMillis { frameMs ->
-                val target = latestBasePosMs
+                val rawBase = latestBasePosMs
                 if (lastFrameMs == 0L) {
                     lastFrameMs = frameMs
-                    livePosMs = target
+                    lastObservedBaseMs = rawBase
+                    lastBaseChangeFrameMs = frameMs
+                    livePosMs = rawBase
                 } else {
+                    if (rawBase != lastObservedBaseMs) {
+                        lastObservedBaseMs = rawBase
+                        lastBaseChangeFrameMs = frameMs
+                    }
                     val dt = (frameMs - lastFrameMs).coerceIn(0L, 50L)
                     lastFrameMs = frameMs
-                    val diff = target - livePosMs
-                    if (abs(diff) > 650L) {
-                        // Genuine seek or track change: snap immediately.
-                        livePosMs = target
+                    // Extrapolate smoothly from the arrival frame of the latest MediaController poll
+                    // so lyrics never lag behind Binder polling intervals by 30-100ms.
+                    val pollAgeMs = (frameMs - lastBaseChangeFrameMs).coerceIn(0L, 120L)
+                    val targetNow = lastObservedBaseMs + pollAgeMs
+                    val diff = targetNow - livePosMs
+                    if (abs(diff) > 200L) {
+                        // Genuine seek, track switch, or stall catch-up: snap immediately.
+                        livePosMs = targetNow.coerceAtLeast(0L)
+                    } else if (abs(diff) <= 12L) {
+                        // Hold smooth forward motion across negligible IPC jitter.
+                        livePosMs = (livePosMs + dt).coerceAtLeast(0L)
                     } else {
-                        // Gentle PLL drift slew: stays locked to audio while never jumping backward.
-                        val correction = (diff * 0.14f).toLong().coerceIn(-8L, 14L)
+                        // Tight PLL convergence (~80ms settle time) eliminates 100-200ms drift cleanly.
+                        val correction = (diff * 0.42f).toLong().coerceIn(-18L, 28L)
                         val step = (dt + correction).coerceAtLeast(0L)
                         livePosMs = (livePosMs + step).coerceAtLeast(0L)
                     }
