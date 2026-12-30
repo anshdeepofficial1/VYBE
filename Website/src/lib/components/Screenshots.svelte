@@ -6,13 +6,13 @@
   import LyricsIcon from '~icons/heroicons/chat-bubble-bottom-center-text-solid';
   import ChevronLeftIcon from '~icons/heroicons/chevron-left-solid';
   import ChevronRightIcon from '~icons/heroicons/chevron-right-solid';
-  import home from '$lib/assets/screenshots/vybe-home.jpg?enhanced';
-  import search from '$lib/assets/screenshots/vybe-search.jpg?enhanced';
-  import library from '$lib/assets/screenshots/vybe-library.jpg?enhanced';
-  import player from '$lib/assets/screenshots/vybe-player.jpg?enhanced';
-  import lyrics from '$lib/assets/screenshots/vybe-lyrics.jpg?enhanced';
-  import playlist from '$lib/assets/screenshots/vybe-playlist.jpg?enhanced';
-  import queue from '$lib/assets/screenshots/vybe-queue.jpg?enhanced';
+  import home from '#lib/assets/screenshots/vybe-home.jpg?enhanced';
+  import search from '#lib/assets/screenshots/vybe-search.jpg?enhanced';
+  import library from '#lib/assets/screenshots/vybe-library.jpg?enhanced';
+  import player from '#lib/assets/screenshots/vybe-player.jpg?enhanced';
+  import lyrics from '#lib/assets/screenshots/vybe-lyrics.jpg?enhanced';
+  import playlist from '#lib/assets/screenshots/vybe-playlist.jpg?enhanced';
+  import queue from '#lib/assets/screenshots/vybe-queue.jpg?enhanced';
   type DeviceType = 'all' | 'discover' | 'library' | 'player';
   const sizes = '(min-width: 1024px) 245px, 206px';
   const shots = [

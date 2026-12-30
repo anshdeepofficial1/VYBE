@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { PageData } from './$types';
-  import pages from '$lib/content/pages.json';
-  import Logo from '$lib/components/Logo.svelte';
-  import DownloadButtons from '$lib/components/DownloadButtons.svelte';
-  import FAQ from '$lib/components/FAQ.svelte';
-  import Features from '$lib/components/Features.svelte';
-  import Footer from '$lib/components/Footer.svelte';
-  import PageMetadata from '$lib/components/PageMetadata.svelte';
-  import { getLatestRelease, LATEST } from '$lib/content/downloads';
+  import pages from '#lib/content/pages.json';
+  import Logo from '#lib/components/Logo.svelte';
+  import DownloadButtons from '#lib/components/DownloadButtons.svelte';
+  import FAQ from '#lib/components/FAQ.svelte';
+  import Features from '#lib/components/Features.svelte';
+  import Footer from '#lib/components/Footer.svelte';
+  import PageMetadata from '#lib/components/PageMetadata.svelte';
+  import { getLatestRelease, LATEST } from '#lib/content/downloads.ts';
   let {data}: {data:PageData} = $props();
   const basic = $derived(pages[data.section as keyof typeof pages]);
   const titles:Record<string,string> = {download:'Get the latest VYBE',help:'Common questions',changelog:'Release history',countdown:'A new VYBE is here',play:'Open this song in VYBE',404:'Page not found'};
