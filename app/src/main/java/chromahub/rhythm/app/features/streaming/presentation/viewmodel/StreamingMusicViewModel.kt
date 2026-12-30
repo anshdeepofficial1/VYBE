@@ -1031,24 +1031,37 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
                 }
 
                 try {
-                    val artistSeeds = (_likedSongs.value + _recommendations.value + _downloadedSongs.value)
-                        .distinctBy { it.id }
-                        .take(40)
-                        .map { s ->
-                            chromahub.rhythm.app.shared.data.model.Song(
-                                id = s.id,
-                                title = s.title,
-                                artist = s.artist,
-                                album = s.album,
-                                duration = s.duration,
-                                uri = android.net.Uri.EMPTY
-                            )
-                        }
+                    val artistSeeds = buildList {
+                        appSettings.getLastPlayedSong()?.let(::add)
+                        (_likedSongs.value + _downloadedSongs.value)
+                            .distinctBy { it.id }
+                            .take(60)
+                            .forEach { s ->
+                                add(
+                                    chromahub.rhythm.app.shared.data.model.Song(
+                                        id = s.id,
+                                        title = s.title,
+                                        artist = s.artist,
+                                        album = s.album,
+                                        duration = s.duration,
+                                        uri = android.net.Uri.EMPTY
+                                    )
+                                )
+                            }
+                    }
+                    val playedArtistNames = withContext(Dispatchers.IO) {
+                        chromahub.rhythm.app.shared.data.repository.PlaybackStatsRepository
+                            .getInstance(getApplication())
+                            .getRecentlyPlayedArtistNames(daysBack = 30, limit = 40)
+                    }
+                    val releaseCandidates = _exploreBundle.value?.newReleases?.takeIf { it.isNotEmpty() }
+                        ?: newReleases.filter { it.year != null || !it.releaseDate.isNullOrBlank() }
                     chromahub.rhythm.app.util.ArtistReleaseNotificationManager.checkAndNotify(
                         context = getApplication(),
-                        newReleases = newReleases,
+                        newReleases = releaseCandidates,
                         recentSongs = artistSeeds,
-                        followedArtists = _followedArtists.value
+                        followedArtists = _followedArtists.value,
+                        listenedArtistNames = playedArtistNames
                     )
                 } catch (e: Exception) {
                     Log.w("StreamingMusicViewModel", "Failed checking new release notifications", e)

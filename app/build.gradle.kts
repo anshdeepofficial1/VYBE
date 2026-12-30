@@ -33,8 +33,8 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 20005
-        versionName = overrideVersionName ?: "2.0.5"
+        versionCode = overrideVersionCode ?: 20006
+        versionName = overrideVersionName ?: "2.0.6"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-11-01"}\"")
@@ -283,9 +283,15 @@ androidComponents {
                 ?.let { "-$it" }
                 ?: ""
 
-            output.outputFileName.set(
-                "VYBE-${android.defaultConfig.versionName}-${variant.name}${abiSuffix}.apk"
-            )
+            val version = android.defaultConfig.versionName
+            val fileName = when {
+                variant.name == "githubRelease" && abiSuffix.isEmpty() -> "VYBE-v$version.apk"
+                variant.name == "githubRelease" -> "VYBE-v$version$abiSuffix.apk"
+                variant.name == "fdroidRelease" && abiSuffix.isEmpty() -> "VYBE-v$version-fdroid.apk"
+                variant.name == "fdroidRelease" -> "VYBE-v$version-fdroid$abiSuffix.apk"
+                else -> "VYBE-v$version-${variant.name}$abiSuffix.apk"
+            }
+            output.outputFileName.set(fileName)
         }
     }
 }

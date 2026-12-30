@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.5",
-  "versionCode": 20005,
-  "tag": "v2.0.5",
-  "title": "VYBE 2.0.5",
-  "notes": "WHAT'S NEW IN 2.0.5\n\n- AI Personalized Home Feed: When you add your own Google Gemini API key in Labs, VYBE analyzes your listening taste to curate a personalized Home shelf and reorder sections to match your vibe (cached locally for 6 hours).\n- Background New-Release Monitor: Added periodic hourly WorkManager checks (network-connected, battery-friendly) so new releases from followed and frequently played artists trigger notifications even when the app is closed.\n- No Ready Spam Notifications: Removed the Library is ready scan popup and replaced the idle foreground notification label with No track playing.\n- Tighter Lyrics Sync: Upgraded the display-frame lyrics clock with poll-arrival extrapolation, a 200ms snap threshold, and faster PLL convergence, paired with 33ms polling, refined Bluetooth compensation (-140ms), and rounded LRC timestamp parsing.\n- Smart Related Mix & Mode Persistence: Fixed shuffle resetting on track selection, persisted repeat and shuffle modes across player/widget/notification changes, eliminated the queue-clear race condition that left a single repeating track, and filtered out duplicate/slowed/video versions of the same song.",
+  "versionName": "2.0.6",
+  "versionCode": 20006,
+  "tag": "v2.0.6",
+  "title": "VYBE 2.0.6",
+  "notes": "WHAT'S NEW IN 2.0.6\n\n- Followed & Listened Artists Only: Release alerts now notify exclusively for artists you follow or genuinely listen to (liked, downloaded, or played) — removed unplayed cache, recommendation feeds, and random-artist fallbacks.\n- No Old Release Spam: Seeds a clean baseline on first run/upgrade and strictly filters releases by release date and year so older catalog albums never trigger notifications.\n- Strict Artist & Duplicate Matching: Splits collaborations cleanly, matches canonical artist aliases without short substring false positives, and deduplicates identical releases across endpoints.\n- Calmer Notification Limits: Respects your Streaming Notifications toggle, prioritizes followed artists, enforces a 6-hour cooldown (max 2 alerts per day, 1 per check), and relaxes background checks to every 3 hours.\n- Clean Professional APK Naming: Release APKs are now cleanly named VYBE-v2.0.6.apk instead of including flavor suffixes.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-2.0.5-githubRelease.apk",
-      "size": 34946030,
-      "sizeBytes": 34946030,
-      "sha256": "3d3a8d703279268c3e9a6ff3c77f828f61e10c3dc04a876e05889a19f35605c2",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.5/VYBE-2.0.5-githubRelease.apk"
+      "name": "VYBE-v2.0.6.apk",
+      "size": 34962414,
+      "sizeBytes": 34962414,
+      "sha256": "bb9bf9707fc55b83634ca1ed98d3f3669943a597a7918b1ce6e67cf5a47bd6b3",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.6/VYBE-v2.0.6.apk"
     }
   ]
 }

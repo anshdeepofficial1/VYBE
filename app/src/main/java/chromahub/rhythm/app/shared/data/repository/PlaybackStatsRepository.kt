@@ -687,6 +687,27 @@ class PlaybackStatsRepository private constructor(private val context: Context) 
     }
 
     /**
+     * Retrieves distinct artist names from genuine recent playback events, ordered by most recent
+     * play descending. Used for release alerts so unplayed cached/recommended tracks are ignored.
+     */
+    fun getRecentlyPlayedArtistNames(
+        daysBack: Int = 30,
+        limit: Int = 40,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<String> {
+        val cutoff = nowMillis - TimeUnit.DAYS.toMillis(daysBack.toLong())
+        val events = readEvents()
+        return events
+            .asSequence()
+            .filter { it.endMillis() >= cutoff && !it.artistName.isNullOrBlank() }
+            .sortedByDescending { it.endMillis() }
+            .mapNotNull { it.artistName?.trim()?.takeIf(String::isNotBlank) }
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
+    /**
      * Retrieves "On Repeat" song IDs (songs with highest frequency and listening time in the last [daysBack] days).
      */
     fun getOnRepeatSongIds(daysBack: Int = 14, limit: Int = 50, nowMillis: Long = System.currentTimeMillis()): List<String> {

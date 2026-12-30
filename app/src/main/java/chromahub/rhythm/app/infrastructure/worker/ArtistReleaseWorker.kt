@@ -15,20 +15,20 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import chromahub.rhythm.app.core.utils.NetworkUtils
-import chromahub.rhythm.app.features.streaming.data.repository.StreamingCacheIndex
 import chromahub.rhythm.app.features.streaming.di.StreamingMusicModule
 import chromahub.rhythm.app.shared.data.model.AppSettings
 import chromahub.rhythm.app.shared.data.model.Song
+import chromahub.rhythm.app.shared.data.repository.PlaybackStatsRepository
 import chromahub.rhythm.app.util.ArtistReleaseNotificationManager
+import chromahub.rhythm.app.util.ReleaseNotificationFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /**
- * Periodically checks for new releases from the user's followed and frequently listened
- * artists while the app is closed or backgrounded, posting rich artwork notifications
- * immediately when something new arrives.
+ * Periodically checks for new releases from the user's followed and genuinely listened
+ * artists while the app is closed or backgrounded, without spamming old or unrelated drops.
  */
 class ArtistReleaseWorker(
     context: Context,
@@ -45,17 +45,17 @@ class ArtistReleaseWorker(
                     .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build()
                 val request = PeriodicWorkRequestBuilder<ArtistReleaseWorker>(
-                    1, TimeUnit.HOURS,
-                    15, TimeUnit.MINUTES
+                    3, TimeUnit.HOURS,
+                    30, TimeUnit.MINUTES
                 )
                     .setConstraints(constraints)
                     .build()
                 WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                     WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
+                    ExistingPeriodicWorkPolicy.UPDATE,
                     request
                 )
-                Log.d(TAG, "Scheduled periodic artist release check (every 1h)")
+                Log.d(TAG, "Scheduled periodic artist release check (every 3h)")
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to schedule ArtistReleaseWorker", e)
             }
@@ -65,18 +65,24 @@ class ArtistReleaseWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             val appSettings = AppSettings.getInstance(applicationContext)
+            if (!appSettings.streamingNotificationsEnabled.value) return@withContext Result.success()
             if (appSettings.offlineMode.value) return@withContext Result.success()
             if (!NetworkUtils.canStream(applicationContext, appSettings.allowCellularStreaming.value)) {
                 return@withContext Result.success()
             }
 
             val repository = StreamingMusicModule.provideStreamingMusicRepository(applicationContext)
-            val newReleases = runCatching { repository.getNewReleases(limit = 25) }
-                .getOrDefault(emptyList())
             val exploreReleases = runCatching { repository.getExplore().newReleases }
                 .getOrDefault(emptyList())
-            val mergedReleases = (newReleases + exploreReleases).distinctBy {
-                it.id.ifBlank { "${it.artist}_${it.title}".lowercase() }
+            val homeNewReleases = if (exploreReleases.isEmpty()) {
+                runCatching { repository.getNewReleases(limit = 25) }
+                    .getOrDefault(emptyList())
+                    .filter { it.year != null || !it.releaseDate.isNullOrBlank() }
+            } else {
+                emptyList()
+            }
+            val mergedReleases = (exploreReleases + homeNewReleases).distinctBy {
+                ReleaseNotificationFilter.canonicalReleaseKey(it)
             }
             if (mergedReleases.isEmpty()) {
                 return@withContext Result.success()
@@ -84,10 +90,19 @@ class ArtistReleaseWorker(
 
             val followedArtists = runCatching { repository.getFollowedArtists().first() }
                 .getOrDefault(emptyList())
+            val likedSongs = runCatching { repository.getLikedSongs().first() }
+                .getOrDefault(emptyList())
+            val downloadedSongs = runCatching { repository.getDownloadedSongs().first() }
+                .getOrDefault(emptyList())
+            val playedArtistNames = runCatching {
+                PlaybackStatsRepository.getInstance(applicationContext)
+                    .getRecentlyPlayedArtistNames(daysBack = 30, limit = 40)
+            }.getOrDefault(emptyList())
 
-            val recentArtistSongs = buildList {
+            val recentArtistSongs = buildList<Song> {
                 appSettings.getLastPlayedSong()?.let(::add)
-                StreamingCacheIndex(applicationContext).songs.value
+                (likedSongs + downloadedSongs)
+                    .distinctBy { it.id }
                     .take(60)
                     .forEach { s ->
                         if (s.artist.isNotBlank()) {
@@ -109,7 +124,8 @@ class ArtistReleaseWorker(
                 context = applicationContext,
                 newReleases = mergedReleases,
                 recentSongs = recentArtistSongs,
-                followedArtists = followedArtists
+                followedArtists = followedArtists,
+                listenedArtistNames = playedArtistNames
             )
             Result.success()
         } catch (e: Exception) {
