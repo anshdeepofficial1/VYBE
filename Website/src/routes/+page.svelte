@@ -1,12 +1,12 @@
 <script lang="ts">
-  import Hero from '$lib/components/Hero.svelte';
-  import Features from '$lib/components/Features.svelte';
-  import Screenshots from '$lib/components/Screenshots.svelte';
-  import Reviews from '$lib/components/Reviews.svelte';
-  import FAQ from '$lib/components/FAQ.svelte';
-  import Footer from '$lib/components/Footer.svelte';
-  import PageMetadata from '$lib/components/PageMetadata.svelte';
-  import { faqSchemaMainEntity } from '$lib/content/faqs';
+  import Hero from '#lib/components/Hero.svelte';
+  import Features from '#lib/components/Features.svelte';
+  import Screenshots from '#lib/components/Screenshots.svelte';
+  import Reviews from '#lib/components/Reviews.svelte';
+  import FAQ from '#lib/components/FAQ.svelte';
+  import Footer from '#lib/components/Footer.svelte';
+  import PageMetadata from '#lib/components/PageMetadata.svelte';
+  import { faqSchemaMainEntity } from '#lib/content/faqs.ts';
   const title = "VYBE — Your music, your way.";
   const description = "VYBE is a modern open-source Android music player for YouTube Music discovery, local playback, synced lyrics, offline downloads and personalized sound.";
   const url = "https://vybetune.vercel.app/";

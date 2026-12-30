@@ -1,5 +1,5 @@
 <script lang="ts">
-  import logoUrl from '$lib/assets/favicon.png';
+  import logoUrl from '#lib/assets/favicon.png';
 
   let { class: className = '' }: { class?: string } = $props();
 </script>

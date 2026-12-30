@@ -1,8 +1,8 @@
 <script lang="ts">
   import DownloadButtons from "./DownloadButtons.svelte";
   import Logo from "./Logo.svelte";
-  import homeImage from '$lib/assets/screenshots/vybe-home.jpg?enhanced';
-  import libraryImage from '$lib/assets/screenshots/vybe-player.jpg?enhanced';
+  import homeImage from '#lib/assets/screenshots/vybe-home.jpg?enhanced';
+  import libraryImage from '#lib/assets/screenshots/vybe-player.jpg?enhanced';
 </script>
 
 <section id="home" class="hero-section">

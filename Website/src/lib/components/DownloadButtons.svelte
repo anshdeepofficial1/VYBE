@@ -4,7 +4,7 @@
   import ArrowDownTrayIcon from "~icons/heroicons/arrow-down-tray-solid";
   import ArrowPathIcon from "~icons/heroicons/arrow-path-solid";
   import { onMount } from "svelte";
-  import { FALLBACK_APK, RELEASES, REPO, OBTAINIUM, getLatestRelease } from "$lib/content/downloads";
+  import { FALLBACK_APK, RELEASES, REPO, OBTAINIUM, getLatestRelease } from "#lib/content/downloads.ts";
   let download = $state(FALLBACK_APK);
   onMount(() => { getLatestRelease().then(r => download = r.download).catch(() => {}); });
 </script>
