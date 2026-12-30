@@ -152,4 +152,89 @@ class JioSaavnClientTest {
         )
         assertNull(match)
     }
+
+    @Test
+    fun `resolveStreamUrl exchanges encrypted_media_url via generateAuthToken without local DES`() = runBlocking {
+        val signedUrl = server.url("/871/track_320.mp4?Expires=1799999999&Signature=abc").toString()
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """
+                {
+                  "rjkrTnma": {
+                    "song": "Kesariya",
+                    "more_info": {
+                      "320kbps": "true",
+                      "encrypted_media_url": "abc+def/ghi=,other"
+                    }
+                  }
+                }
+                """.trimIndent()
+            ).build()
+        )
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """
+                {
+                  "status": "success",
+                  "type": "mp4",
+                  "auth_url": "$signedUrl"
+                }
+                """.trimIndent()
+            ).build()
+        )
+
+        val resolved = client.resolveStreamUrl("rjkrTnma", "HIGH")
+        assertEquals(signedUrl, resolved)
+        assertEquals(320_000, JioSaavnClient.getCachedFormat("rjkrTnma")?.bitrate)
+
+        val detailsRequest = server.takeRequest()
+        assertEquals("song.getDetails", detailsRequest.url.queryParameter("__call"))
+        assertEquals("rjkrTnma", detailsRequest.url.queryParameter("pids"))
+
+        val authRequest = server.takeRequest()
+        assertEquals("song.generateAuthToken", authRequest.url.queryParameter("__call"))
+        assertEquals("abc+def/ghi=", authRequest.url.queryParameter("url"))
+        assertEquals("320", authRequest.url.queryParameter("bitrate"))
+    }
+
+    @Test
+    fun `resolveStreamUrl requests bitrate 128 for NORMAL on 320-capable tracks and fails on error status`() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """
+                {
+                  "song128": {
+                    "320kbps": "true",
+                    "encrypted_media_url": "encValue=="
+                  }
+                }
+                """.trimIndent()
+            ).build()
+        )
+        server.enqueue(
+            MockResponse.Builder().code(200).body(
+                """
+                {
+                  "status": "failure"
+                }
+                """.trimIndent()
+            ).build()
+        )
+
+        assertNull(client.resolveStreamUrl("song128", "NORMAL"))
+        server.takeRequest()
+        val authRequest = server.takeRequest()
+        assertEquals("128", authRequest.url.queryParameter("bitrate"))
+    }
+
+    @Test
+    fun `toPermanentCdnUrl normalizes signed web saavncdn links and ignores unrelated hosts`() {
+        assertEquals(
+            "https://aac.saavncdn.com/871/c2febd353f3a076a406fa37510f31f9f_320.mp4",
+            JioSaavnClient.toPermanentCdnUrl(
+                "https://web.saavncdn.com/871/c2febd353f3a076a406fa37510f31f9f_320.mp4?Expires=123&Signature=xyz"
+            )
+        )
+        assertNull(JioSaavnClient.toPermanentCdnUrl("https://example.com/audio_320.mp4"))
+    }
 }

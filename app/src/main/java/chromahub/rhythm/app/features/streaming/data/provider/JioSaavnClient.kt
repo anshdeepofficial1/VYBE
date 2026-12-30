@@ -5,7 +5,6 @@
 
 package chromahub.rhythm.app.features.streaming.data.provider
 
-import android.util.Base64
 import android.util.Log
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -14,21 +13,20 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Public-catalogue client for JioSaavn.
  *
- * JioSaavn's own web player asks the same endpoint used here. The audio link it returns is
- * DES-encrypted with a long-published key; the decrypted link points at a plain CDN object that
- * needs no account. Nothing in this file bypasses DRM or a paywall: the 320 kbps object is only
- * requested when JioSaavn itself reports the song as 320 kbps capable.
+ * JioSaavn's own web player asks the same endpoint used here. To turn `encrypted_media_url`
+ * into a playable CDN link without client-side DES decryption, VYBE uses JioSaavn's
+ * `song.generateAuthToken` endpoint. Nothing in this file bypasses DRM or a paywall: the
+ * 320 kbps object is only requested when JioSaavn itself reports the song as 320 kbps capable.
  *
  * The catalogue covers the languages JioSaavn licenses, primarily Hindi, Punjabi, Tamil, Telugu,
  * Kannada, Malayalam, Marathi, Bengali and Gujarati, plus a large English/international section.
@@ -297,11 +295,6 @@ class JioSaavnClient(
                     ?: details.obj("more_info").str("encrypted_media_url")
                     ?: return@withContext null
 
-                // Some responses bundle several qualities comma-separated; the first is the
-                // canonical one for this song.
-                val decrypted = decryptMediaUrl(encrypted.substringBefore(","))
-                    ?: return@withContext null
-
                 val has320 = details.str("320kbps").equals("true", ignoreCase = true) ||
                     details.obj("more_info").str("320kbps").equals("true", ignoreCase = true)
 
@@ -311,6 +304,18 @@ class JioSaavnClient(
                     else -> 320
                 }
 
+                // JioSaavn's song.generateAuthToken expects 96, 128, or 320 (160 maps to 96).
+                val authBitrate = when {
+                    requested >= 320 && has320 -> 320
+                    requested >= 160 && has320 -> 128
+                    else -> 96
+                }
+
+                // Some responses bundle several qualities comma-separated; the first is the
+                // canonical one for this song.
+                val authUrl = requestAuthMediaUrl(encrypted.substringBefore(","), authBitrate)
+                    ?: return@withContext null
+
                 // Never claim a bitrate the song does not have. Only escalate when JioSaavn
                 // itself flags the track as 320-capable, then verify the object exists.
                 val ladder = buildList {
@@ -319,19 +324,38 @@ class JioSaavnClient(
                     add(96)
                 }.distinct()
 
-                for (kbps in ladder) {
-                    val candidate = retargetBitrate(decrypted, kbps)
-                    if (kbps == 96 || probe(candidate)) {
-                        streamFormatCache[songId] = ResolvedFormatMetadata(
-                            bitrate = kbps * 1000,
-                            sampleRate = 44_100,
-                            codec = "AAC"
-                        )
-                        Log.d(TAG, "Resolved $songId at $kbps kbps")
-                        return@withContext candidate
+                val permanentUrl = toPermanentCdnUrl(authUrl)
+                if (permanentUrl != null) {
+                    for (kbps in ladder) {
+                        val candidate = retargetBitrate(permanentUrl, kbps)
+                        if (probe(candidate)) {
+                            streamFormatCache[songId] = ResolvedFormatMetadata(
+                                bitrate = kbps * 1000,
+                                sampleRate = 44_100,
+                                codec = "AAC"
+                            )
+                            Log.d(TAG, "Resolved $songId at $kbps kbps")
+                            return@withContext candidate
+                        }
                     }
                 }
-                null
+
+                // Fall back to the server-signed auth_url untouched so its signature stays valid.
+                val resolvedKbps = inferBitrateKbps(
+                    url = authUrl,
+                    defaultKbps = when (authBitrate) {
+                        320 -> 320
+                        128 -> 160
+                        else -> 96
+                    }
+                )
+                streamFormatCache[songId] = ResolvedFormatMetadata(
+                    bitrate = resolvedKbps * 1000,
+                    sampleRate = 44_100,
+                    codec = "AAC"
+                )
+                Log.d(TAG, "Resolved $songId via signed auth_url at $resolvedKbps kbps")
+                authUrl
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to resolve JioSaavn stream for $songId", e)
                 null
@@ -491,17 +515,37 @@ class JioSaavnClient(
     }
 
     private fun retargetBitrate(url: String, kbps: Int): String =
-        url.replace(Regex("""_\d+\.(mp4|m4a|mp3)$""", RegexOption.IGNORE_CASE), "_$kbps.$1")
+        url.replace(BITRATE_SUFFIX, "_$kbps.$1")
 
-    private fun decryptMediaUrl(encrypted: String): String? = try {
-        val key = SecretKeySpec(DES_KEY.toByteArray(Charsets.UTF_8), "DES")
-        val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
-        cipher.init(Cipher.DECRYPT_MODE, key)
-        val decoded = Base64.decode(encrypted, Base64.DEFAULT)
-        String(cipher.doFinal(decoded), Charsets.UTF_8).trim().ifBlank { null }
-    } catch (e: Exception) {
-        Log.w(TAG, "Could not decrypt media URL", e)
-        null
+    private fun inferBitrateKbps(url: String, defaultKbps: Int): Int {
+        val match = BITRATE_SUFFIX.find(url.substringBefore('?')) ?: return defaultKbps
+        return match.groupValues[1].toIntOrNull() ?: defaultKbps
+    }
+
+    private fun requestAuthMediaUrl(encrypted: String, bitrate: Int): String? {
+        val json = getJson(
+            apiUrl(
+                "__call" to "song.generateAuthToken",
+                "url" to encrypted,
+                "bitrate" to bitrate.toString(),
+                "api_version" to "4",
+                "_format" to "json",
+                "ctx" to "web6dot0",
+                "_marker" to "0"
+            )
+        )?.asObjectOrNull() ?: return null
+
+        val status = json.str("status")
+        if (status != null && !status.equals("success", ignoreCase = true)) {
+            Log.w(TAG, "generateAuthToken returned status=$status")
+            return null
+        }
+
+        val authUrl = json.str("auth_url")?.trim().orEmpty()
+        if (authUrl.isBlank()) return null
+        val parsed = authUrl.toHttpUrlOrNull() ?: return null
+        if (parsed.scheme != "https" && parsed.scheme != "http") return null
+        return parsed.toString()
     }
 
     private fun JsonObject.toTrack(
@@ -667,9 +711,25 @@ class JioSaavnClient(
     companion object {
         private const val TAG = "JioSaavnClient"
         private const val API_BASE = "https://www.jiosaavn.com/api.php"
+        private val BITRATE_SUFFIX = Regex("""_(\d+)\.(mp4|m4a|mp3)$""", RegexOption.IGNORE_CASE)
 
-        /** Published in JioSaavn's own web player for years; not a secret VYBE introduces. */
-        private const val DES_KEY = "38346591"
+        /**
+         * Converts a short-lived signed `web.saavncdn.com` link from `song.generateAuthToken`
+         * into the permanent unsigned `aac.saavncdn.com` object URL so caching and HEAD probes
+         * continue to work cleanly.
+         */
+        internal fun toPermanentCdnUrl(authUrl: String): String? {
+            val parsed = authUrl.toHttpUrlOrNull() ?: return null
+            val host = parsed.host.lowercase(Locale.ROOT)
+            if (host != "web.saavncdn.com" && host != "aac.saavncdn.com") return null
+            return parsed.newBuilder()
+                .scheme("https")
+                .host("aac.saavncdn.com")
+                .query(null)
+                .fragment(null)
+                .build()
+                .toString()
+        }
 
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +

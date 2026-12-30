@@ -186,34 +186,45 @@ Verified live response (2026-11, `pids=KGfDrbWe`): the payload keeps `song`, `du
 
 ## 4. Turning `encrypted_media_url` into a playable link
 
-The link is DES-encrypted with a key published in JioSaavn's own web player.
-
-```kotlin
-val key = SecretKeySpec("38346591".toByteArray(Charsets.UTF_8), "DES")
-val cipher = Cipher.getInstance("DES/ECB/PKCS5Padding")
-cipher.init(Cipher.DECRYPT_MODE, key)
-val url = String(cipher.doFinal(Base64.decode(encrypted, Base64.DEFAULT)), Charsets.UTF_8)
-```
-
-Result:
+Instead of client-side DES decryption, VYBE exchanges `encrypted_media_url` via JioSaavn's own
+`song.generateAuthToken` endpoint:
 
 ```
-https://aac.saavncdn.com/871/c2febd353f3a076a406fa37510f31f9f_96.mp4
+GET /api.php?__call=song.generateAuthToken&url=<encrypted_media_url>&bitrate=<96|128|320>&api_version=4&_format=json&ctx=web6dot0&_marker=0
 ```
 
-The trailing `_96` is the bitrate. Retarget it:
+Response:
+
+```json
+{
+  "auth_url": "https://web.saavncdn.com/871/c2febd353f3a076a406fa37510f31f9f_320.mp4?Expires=...&Signature=...&Key-Pair-Id=...",
+  "type": "mp4",
+  "status": "success"
+}
+```
+
+When `auth_url` points at `web.saavncdn.com`, VYBE normalizes it to the permanent unsigned CDN
+object URL:
 
 ```
-_96.mp4  →  _160.mp4  →  _320.mp4
+https://aac.saavncdn.com/871/c2febd353f3a076a406fa37510f31f9f_320.mp4
 ```
+
+The trailing `_320` is the bitrate. Retarget it across the fallback ladder:
+
+```
+_320.mp4  →  _160.mp4  →  _96.mp4
+```
+
+If `aac.saavncdn.com` does not answer the `HEAD` probe, VYBE falls back to the server-signed
+`auth_url` untouched so its signature remains valid.
 
 Rules VYBE follows:
 
-1. Only escalate when `320kbps == "true"`.
-2. Do a cheap `HEAD` check before handing the URL to the player.
-3. Fall back down the ladder (320 → 160 → 96) so a missing object never reaches ExoPlayer.
-4. These CDN objects are **permanent** and support HTTP Range, so seeking works and the URL can
-   be cached indefinitely.
+1. Only escalate when `320kbps == "true"` (passing `bitrate=128` for `NORMAL` because JioSaavn's token endpoint maps `160` to `_96.mp4`).
+2. Do a cheap `HEAD` check on the permanent `aac.saavncdn.com` candidate before handing the URL to the player.
+3. Fall back down the ladder (320 → 160 → 96), and finally to the signed `auth_url` if the permanent host is unavailable.
+4. `aac.saavncdn.com` CDN objects are **permanent** and support HTTP Range, so seeking works and the URL can be cached indefinitely.
 
 Example real response headers:
 
@@ -298,7 +309,7 @@ rejected when in doubt and the original provider is used.
 | Album screen | `content.getAlbumDetails` |
 | Playlist screen | `playlist.getDetails` |
 | Artist screen | `artist.getArtistPageDetails` |
-| Playback | `song.getDetails` + DES + bitrate retarget |
+| Playback | `song.getDetails` + `song.generateAuthToken` + CDN normalization / bitrate retarget |
 | Related tracks / radio | artist search on the current song's artist |
 
 ---
