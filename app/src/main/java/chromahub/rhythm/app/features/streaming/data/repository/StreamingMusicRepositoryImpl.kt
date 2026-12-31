@@ -3420,20 +3420,66 @@ class StreamingMusicRepositoryImpl(
                 }
                 val jioSongs = jioDeferred.await().map { mapProviderSong(StreamingServiceId.JIOSAAVN, it) }
                 val youtubeSongs = youtubeDeferred.await().map { mapProviderSong(StreamingServiceId.YOUTUBE_MUSIC, it) }
-                (jioSongs + youtubeSongs)
+                val merged = (jioSongs + youtubeSongs)
                     .distinctBy { song ->
                         normalizeKey(song.title) + "|" + normalizeKey(song.artist)
                     }
-                    .take(SEARCH_LIMIT)
+                chromahub.rhythm.app.util.SearchResultRanker.rankSongs(
+                    rawQuery = query,
+                    candidates = merged,
+                    titleSelector = { it.title },
+                    artistSelector = { it.artist }
+                ).take(SEARCH_LIMIT)
+            }
+        } else if (serviceId == StreamingServiceId.YOUTUBE_MUSIC) {
+            // Query YouTube Music and JioSaavn in parallel so regional/exact tracks never go missing
+            // when a single provider misses or returns sparse hits.
+            val cleanedQuery = chromahub.rhythm.app.util.SearchResultRanker.cleanQuery(query)
+            coroutineScope {
+                val ytmDeferred = async {
+                    youtubeMusicClient.searchSongs(query, SEARCH_LIMIT).getOrElse { emptyList() }
+                }
+                val jioDeferred = async {
+                    withTimeoutOrNull(5_500L) {
+                        jioSaavnClient.searchSongs(cleanedQuery, 20).getOrElse { emptyList() }
+                    }.orEmpty()
+                }
+                val ytmSongs = ytmDeferred.await().toMutableList()
+                if (ytmSongs.size < 5) {
+                    val broadSongs = withTimeoutOrNull(5_000L) {
+                        youtubeMusicClient.searchAll(cleanedQuery, SEARCH_LIMIT).getOrNull()?.songs.orEmpty()
+                    }.orEmpty()
+                    ytmSongs.addAll(broadSongs)
+                }
+                val mappedYtm = ytmSongs
+                    .distinctBy { it.providerId }
+                    .map { mapProviderSong(StreamingServiceId.YOUTUBE_MUSIC, it) }
+                val mappedJio = jioDeferred.await()
+                    .map { mapProviderSong(StreamingServiceId.JIOSAAVN, it) }
+                val merged = (mappedYtm + mappedJio)
+                    .distinctBy { song ->
+                        normalizeKey(song.title) + "|" + normalizeKey(song.artist)
+                    }
+                chromahub.rhythm.app.util.SearchResultRanker.rankSongs(
+                    rawQuery = query,
+                    candidates = merged,
+                    titleSelector = { it.title },
+                    artistSelector = { it.artist }
+                ).take(SEARCH_LIMIT)
             }
         } else {
             val providerResult: Result<List<ProviderSong>> = when (serviceId) {
                 StreamingServiceId.SUBSONIC -> subsonicClient.searchSongs(query, SEARCH_LIMIT)
                 StreamingServiceId.JELLYFIN -> jellyfinClient.searchSongs(query, SEARCH_LIMIT)
-                StreamingServiceId.YOUTUBE_MUSIC -> youtubeMusicClient.searchSongs(query, SEARCH_LIMIT)
                 else -> Result.success(emptyList())
             }
-            providerResult.getOrElse { emptyList() }.map { mapProviderSong(serviceId, it) }
+            val songs = providerResult.getOrElse { emptyList() }.map { mapProviderSong(serviceId, it) }
+            chromahub.rhythm.app.util.SearchResultRanker.rankSongs(
+                rawQuery = query,
+                candidates = songs,
+                titleSelector = { it.title },
+                artistSelector = { it.artist }
+            )
         }
 
         if (serviceId == StreamingServiceId.YOUTUBE_MUSIC || serviceId == StreamingServiceId.JIOSAAVN) {

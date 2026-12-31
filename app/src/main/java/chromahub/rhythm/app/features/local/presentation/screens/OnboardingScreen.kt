@@ -291,6 +291,7 @@ fun OnboardingScreen(
     // Local files are a secondary, in-app choice, so no Local-vs-Streaming gate is shown.
     val visibleSteps = remember(appMode) {
         val list = mutableListOf<OnboardingStep>()
+        list.add(OnboardingStep.LITE_MODE)
         if (appMode != "STREAMING") {
             list.add(OnboardingStep.PERMISSIONS)
             list.add(OnboardingStep.MEDIA_SCAN)
@@ -437,7 +438,7 @@ fun OnboardingScreen(
                             },
                         contentAlignment = Alignment.TopCenter
                     )    {
-                        val hasBackButton = stepIndex > 0
+                        val hasBackButton = stepIndex > 0 || currentStep == OnboardingStep.LITE_MODE
                         val isAlone = currentStep == OnboardingStep.FULL_TOUR_PROMPT
                         val tabletBackButton: (@Composable () -> Unit)? = if (hasBackButton) {
                             {
@@ -511,6 +512,14 @@ fun OnboardingScreen(
                             when (step) {
                                 OnboardingStep.WELCOME -> {
                                     Box(modifier = Modifier.fillMaxSize())
+                                }
+                                OnboardingStep.LITE_MODE -> {
+                                    EnhancedLiteModeContent(
+                                        appSettings = appSettings,
+                                        isTablet = isTablet,
+                                        backButton = tabletBackButton,
+                                        nextButton = tabletNextButton
+                                    )
                                 }
                                 OnboardingStep.APP_MODE_CHOICE -> {
                                     EnhancedAppModeChoiceContent(
@@ -723,7 +732,7 @@ fun OnboardingScreen(
                 ) {
                     // Back button with spring animation
                     AnimatedVisibility(
-                        visible = stepIndex > 0,
+                        visible = stepIndex > 0 || currentStep == OnboardingStep.LITE_MODE,
                         enter = fadeIn(
                             animationSpec = spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -4550,6 +4559,233 @@ fun EnhancedRhythmGuardContent(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+fun EnhancedLiteModeContent(
+    appSettings: AppSettings,
+    isTablet: Boolean = false,
+    backButton: @Composable (() -> Unit)? = null,
+    nextButton: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scrollState = rememberScrollState()
+    val liteModeEnabled by appSettings.batterySaverEnabled.collectAsState()
+    val assessment = remember(context) {
+        chromahub.rhythm.app.util.DeviceCapabilityHelper.assess(context)
+    }
+
+    val tierColor = when (assessment.tier) {
+        chromahub.rhythm.app.util.LiteModeTier.ESSENTIAL -> MaterialTheme.colorScheme.error
+        chromahub.rhythm.app.util.LiteModeTier.RECOMMENDED -> MaterialTheme.colorScheme.primary
+        chromahub.rhythm.app.util.LiteModeTier.OPTIONAL -> MaterialTheme.colorScheme.tertiary
+    }
+    val tierContainerColor = when (assessment.tier) {
+        chromahub.rhythm.app.util.LiteModeTier.ESSENTIAL -> MaterialTheme.colorScheme.errorContainer
+        chromahub.rhythm.app.util.LiteModeTier.RECOMMENDED -> MaterialTheme.colorScheme.primaryContainer
+        chromahub.rhythm.app.util.LiteModeTier.OPTIONAL -> MaterialTheme.colorScheme.tertiaryContainer
+    }
+    val tierOnContainerColor = when (assessment.tier) {
+        chromahub.rhythm.app.util.LiteModeTier.ESSENTIAL -> MaterialTheme.colorScheme.onErrorContainer
+        chromahub.rhythm.app.util.LiteModeTier.RECOMMENDED -> MaterialTheme.colorScheme.onPrimaryContainer
+        chromahub.rhythm.app.util.LiteModeTier.OPTIONAL -> MaterialTheme.colorScheme.onTertiaryContainer
+    }
+
+    @Composable
+    fun DeviceCheckCard() {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = tierContainerColor)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = assessment.badgeLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = tierOnContainerColor
+                    )
+                    Text(
+                        text = assessment.headline,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tierOnContainerColor
+                    )
+                    Text(
+                        text = assessment.explanation,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tierOnContainerColor.copy(alpha = 0.9f)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = tierOnContainerColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "%.1f GB RAM".format(assessment.totalRamGb),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tierOnContainerColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = tierOnContainerColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "${assessment.cpuCores} cores",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tierOnContainerColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = tierOnContainerColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "API ${assessment.sdkInt}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tierOnContainerColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Material3SettingsGroup(
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = MaterialSymbolIcon("bolt", filled = true),
+                        title = { Text("Lite Mode") },
+                        description = {
+                            Text(
+                                if (liteModeEnabled) {
+                                    "On — trims heavy particle effects, blurs, and marquee for smooth performance."
+                                } else if (assessment.requiresLiteMode) {
+                                    "Off — animations may stutter on this device. We strongly recommend keeping Lite Mode on."
+                                } else {
+                                    "Off — full visual animations, blurs, and theme particles enabled."
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            OnboardingAnimatedSwitch(
+                                checked = liteModeEnabled,
+                                onCheckedChange = { enabled ->
+                                    HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                                    appSettings.setBatterySaverEnabled(enabled)
+                                }
+                            )
+                        },
+                        onClick = {
+                            HapticUtils.performHapticFeedback(context, haptic, HapticType.LIGHT)
+                            appSettings.setBatterySaverEnabled(!liteModeEnabled)
+                        }
+                    )
+                ),
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+
+            Text(
+                text = "You can change Lite Mode anytime in Settings → Performance.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+    }
+
+    if (isTablet) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(vertical = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                OnboardingStepHeaderIcon(
+                    imageVector = MaterialSymbolIcon("speed", filled = true),
+                    tint = tierColor,
+                    iconSize = 72.dp
+                )
+                Text(
+                    text = "Optimized for your phone",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "We checked your device hardware to decide whether Lite Mode should stay on for smooth playback and scrolling.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    backButton?.invoke()
+                    nextButton()
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                DeviceCheckCard()
+            }
+        }
+    } else {
+        Column(
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                OnboardingStepHeaderIcon(
+                    imageVector = MaterialSymbolIcon("speed", filled = true),
+                    tint = tierColor,
+                    iconSize = 64.dp
+                )
+            }
+            Text(
+                text = "Optimized for your phone",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "We checked your device hardware so VYBE runs smoothly right out of the box.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            DeviceCheckCard()
         }
     }
 }

@@ -7,6 +7,7 @@ package chromahub.rhythm.app.features.local.presentation.screens.onboarding
 
 enum class OnboardingStep {
     WELCOME,
+    LITE_MODE, // Device-aware smoothness / Lite Mode recommendation right after Welcome
     APP_MODE_CHOICE, // Step to select Local vs Streaming (GO) mode
     STREAMING_SERVICE_CHOICE, // Step to choose streaming provider (Jellyfin vs Subsonic/Navidrome)
     STREAMING_SETUP, // Step to setup credentials for streaming servers

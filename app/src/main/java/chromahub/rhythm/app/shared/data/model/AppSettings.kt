@@ -166,6 +166,9 @@ class AppSettings private constructor(context: Context) {
         
         // Battery Saver Settings
         private const val KEY_BATTERY_SAVER_ENABLED = "battery_saver_enabled"
+        private const val KEY_LITE_MODE_V207_MIGRATED = "lite_mode_v207_migrated"
+        private const val KEY_AUTO_ADD_QUEUE_V207_MIGRATED = "auto_add_queue_v207_migrated"
+        private const val KEY_LITE_MODE_PROMPT_SHOWN = "lite_mode_prompt_shown"
         private const val KEY_BATTERY_SAVER_MODE = "battery_saver_mode" // "auto" or "manual"
         private const val KEY_BATTERY_SAVER_DISABLE_HAPTICS = "battery_saver_disable_haptics"
         private const val KEY_BATTERY_SAVER_ENABLE_OFFLOAD = "battery_saver_enable_offload"
@@ -2325,8 +2328,8 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     private val _stuckPlayerDetectionEnabled = MutableStateFlow(prefs.getBoolean(KEY_STUCK_PLAYER_DETECTION_ENABLED, true))
     val stuckPlayerDetectionEnabled: StateFlow<Boolean> = _stuckPlayerDetectionEnabled.asStateFlow()
 
-    // Battery Saver StateFlows
-    private val _batterySaverEnabled = MutableStateFlow(prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, false))
+    // Battery Saver / Lite Mode StateFlows (enabled by default for smoothness on all devices)
+    private val _batterySaverEnabled = MutableStateFlow(prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, true))
     val batterySaverEnabled: StateFlow<Boolean> = _batterySaverEnabled.asStateFlow()
 
     private val _batterySaverMode = MutableStateFlow(prefs.getString(KEY_BATTERY_SAVER_MODE, "auto") ?: "auto")
@@ -2581,6 +2584,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     init {
         migrateLegacyArtworkPreferenceIfNeeded()
         normalizeArtworkPreferenceStateIfNeeded()
+        migrateV207DefaultsIfNeeded()
 
         // Make the correction permanent so an older build's JioSaavn-as-catalogue value cannot
         // come back on the next launch.
@@ -2606,6 +2610,35 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
                 scheduleRhythmPulseNotificationWorker()
             }
         }.apply { isDaemon = true }.start()
+    }
+
+    fun isLiteModePromptShown(): Boolean = prefs.getBoolean(KEY_LITE_MODE_PROMPT_SHOWN, false)
+
+    fun setLiteModePromptShown(shown: Boolean) {
+        prefs.edit { putBoolean(KEY_LITE_MODE_PROMPT_SHOWN, shown) }
+    }
+
+    /**
+     * One-time v2.0.7 migration: turn Lite Mode ON for everyone who previously had it off
+     * (so lower-end devices immediately get smooth performance) and guarantee auto-add queue
+     * is enabled by default. Users can still toggle either option afterward.
+     */
+    private fun migrateV207DefaultsIfNeeded() {
+        if (!prefs.getBoolean(KEY_LITE_MODE_V207_MIGRATED, false)) {
+            prefs.edit {
+                putBoolean(KEY_BATTERY_SAVER_ENABLED, true)
+                putBoolean(KEY_LITE_MODE_V207_MIGRATED, true)
+            }
+            _batterySaverEnabled.value = true
+            updateDerivedSettings()
+        }
+        if (!prefs.getBoolean(KEY_AUTO_ADD_QUEUE_V207_MIGRATED, false)) {
+            prefs.edit {
+                putBoolean(KEY_AUTO_ADD_TO_QUEUE, true)
+                putBoolean(KEY_AUTO_ADD_QUEUE_V207_MIGRATED, true)
+            }
+            _autoAddToQueue.value = true
+        }
     }
 
     private fun migrateLegacyArtworkPreferenceIfNeeded() {
@@ -6100,7 +6133,7 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _replayGainPreampUntagged.value = prefs.getFloat(KEY_REPLAY_GAIN_PREAMP_UNTAGGED, 0f)
         _audioOffloadEnabled.value = prefs.getBoolean(KEY_AUDIO_OFFLOAD_ENABLED, false)
         _skipSilenceEnabled.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
-        _batterySaverEnabled.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, false)
+        _batterySaverEnabled.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, true)
         _batterySaverMode.value = prefs.getString(KEY_BATTERY_SAVER_MODE, "auto") ?: "auto"
         _batterySaverDisableHaptics.value = prefs.getBoolean(KEY_BATTERY_SAVER_DISABLE_HAPTICS, true)
         _batterySaverEnableOffload.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLE_OFFLOAD, true)

@@ -3574,6 +3574,28 @@ private fun LocalNavigationContent(
                     }
                     val isAllPlaylistDownloaded = totalDownloadableCount > 0 && downloadedCount >= totalDownloadableCount
                     val scope = rememberCoroutineScope()
+                    var suggestionRefreshTrigger by remember(playlistId) { mutableIntStateOf(0) }
+                    var suggestedStreamingTracks by remember(playlistId) { mutableStateOf<List<StreamingSong>>(emptyList()) }
+                    var isLoadingSuggestions by remember(playlistId) { mutableStateOf(false) }
+                    val existingTrackIds = remember(playlistTracks) { playlistTracks.map { it.id }.toSet() }
+                    LaunchedEffect(playlistId, existingTrackIds, suggestionRefreshTrigger) {
+                        if (isPlaylistLoading && playlistTracks.isEmpty()) return@LaunchedEffect
+                        isLoadingSuggestions = true
+                        suggestedStreamingTracks = runCatching {
+                            streamingMusicViewModel.getSimilarSongsForPlaylist(
+                                seedSongs = playlistTracks,
+                                existingSongIds = existingTrackIds,
+                                limit = 8
+                            )
+                        }.getOrDefault(emptyList())
+                        isLoadingSuggestions = false
+                    }
+                    val suggestedStreamingById = remember(suggestedStreamingTracks) {
+                        suggestedStreamingTracks.associateBy { it.id }
+                    }
+                    val suggestedDisplaySongs = remember(suggestedStreamingTracks) {
+                        suggestedStreamingTracks.map { it.toDisplaySong() }
+                    }
 
                     if (isPlaylistLoading && selectedPlaylist?.getTracks().isNullOrEmpty()) {
                         Box(
@@ -3612,14 +3634,35 @@ private fun LocalNavigationContent(
                         onAddStreamingSongsToPlaylist = { chosenSongs ->
                             val targets = chosenSongs.map { song ->
                                 playlistTracksById[song.id]
+                                    ?: suggestedStreamingById[song.id]
                                     ?: streamingMusicViewModel.resolveStreamingSongFromLocal(song)
                             }
                             streamingMusicViewModel.addSongsToPlaylist(playlistId, targets) { success ->
                                 if (success) {
                                     refreshPlaylistTrigger++
+                                    suggestionRefreshTrigger++
                                 }
                             }
                         },
+                        suggestedSongs = suggestedDisplaySongs,
+                        isLoadingSuggestions = isLoadingSuggestions,
+                        onAutoAddSimilarSongs = if (suggestedStreamingTracks.isNotEmpty()) {
+                            {
+                                val batch = suggestedStreamingTracks.take(5)
+                                streamingMusicViewModel.addSongsToPlaylist(playlistId, batch) { success ->
+                                    if (success) {
+                                        Toast.makeText(
+                                            context,
+                                            "Added ${batch.size} similar songs",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        refreshPlaylistTrigger++
+                                        suggestionRefreshTrigger++
+                                    }
+                                }
+                            }
+                        } else null,
+                        onRefreshSuggestions = { suggestionRefreshTrigger++ },
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         onPlayPause = { viewModel.togglePlayPause() },
@@ -4275,9 +4318,37 @@ private fun LocalNavigationContent(
                     }
 
                     if (playlist != null) {
+                        var localSuggestionSeed by remember(playlistId) { mutableIntStateOf(0) }
+                        val suggestedLocalSongs = remember(playlist.songs, allSongs, localSuggestionSeed) {
+                            val existingIds = playlist.songs.map { it.id }.toSet()
+                            val seedArtists = playlist.songs.map { it.artist.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+                            val seedGenres = playlist.songs.mapNotNull { it.genre?.trim()?.lowercase() }.filter { it.isNotBlank() }.toSet()
+                            allSongs
+                                .asSequence()
+                                .filter { it.id !in existingIds }
+                                .sortedByDescending { song ->
+                                    var score = 0
+                                    if (song.artist.trim().lowercase() in seedArtists) score += 6
+                                    if (!song.genre.isNullOrBlank() && song.genre.trim().lowercase() in seedGenres) score += 4
+                                    score
+                                }
+                                .take(8)
+                                .toList()
+                        }
                         PlaylistDetailScreen(
                             musicViewModel = viewModel,
                             playlist = playlist,
+                            suggestedSongs = suggestedLocalSongs,
+                            onAutoAddSimilarSongs = if (suggestedLocalSongs.isNotEmpty()) {
+                                {
+                                    val batch = suggestedLocalSongs.take(5)
+                                    val (count, name) = viewModel.addSongsToPlaylist(batch, playlist.id)
+                                    val msg = if (count > 0) "Added $count similar songs to $name" else "No new songs to add"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    localSuggestionSeed++
+                                }
+                            } else null,
+                            onRefreshSuggestions = { localSuggestionSeed++ },
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             onPlayPause = onPlayPause,

@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.6",
-  "versionCode": 20006,
-  "tag": "v2.0.6",
-  "title": "VYBE 2.0.6",
-  "notes": "WHAT'S NEW IN 2.0.6\n\n- Followed & Listened Artists Only: Release alerts now notify exclusively for artists you follow or genuinely listen to (liked, downloaded, or played) — removed unplayed cache, recommendation feeds, and random-artist fallbacks.\n- No Old Release Spam: Seeds a clean baseline on first run/upgrade and strictly filters releases by release date and year so older catalog albums never trigger notifications.\n- Strict Artist & Duplicate Matching: Splits collaborations cleanly, matches canonical artist aliases without short substring false positives, and deduplicates identical releases across endpoints.\n- Calmer Notification Limits: Respects your Streaming Notifications toggle, prioritizes followed artists, enforces a 6-hour cooldown (max 2 alerts per day, 1 per check), and relaxes background checks to every 3 hours.\n- Clean Professional APK Naming: Release APKs are now cleanly named VYBE-v2.0.6.apk instead of including flavor suffixes.",
+  "versionName": "2.0.7",
+  "versionCode": 20007,
+  "tag": "v2.0.7",
+  "title": "VYBE 2.0.7",
+  "notes": "WHAT'S NEW IN 2.0.7\n\n- Clean Onboarding Skip Flow: Skipping the full tour now routes directly to YouTube Music sign-in or guest mode instead of hitting unconnected Subsonic/Jellyfin errors.\n- Device-Aware Lite Mode: New hardware check right after Welcome classifies your phone (Essential, Recommended, or Optional), keeps Lite Mode on by default, still shows on skip for lower-end devices, and enables Lite Mode once for existing users for smoother performance.\n- Stronger Search & Better Layout: Moves Recent Searches below Recommended and Trending sections with cleaner status-bar spacing, searches multiple online sources in parallel, and ranks exact song/artist matches first.\n- Playlist Auto-Add Similar Songs: Adds an Add Similar Songs section under both streaming and local playlists with one-tap auto-add, manual song picker, and inline track suggestions.\n- Smart Up Next Queue Enabled: Auto-add related tracks below played songs stays enabled by default and is turned on once for existing users.\n- Happy New Year 2027 Greeting: Schedules an automatic one-time New Year wish at 12:00 AM on January 1, 2027 (plus an entry in your Notification Inbox).",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-v2.0.6.apk",
-      "size": 34962414,
-      "sizeBytes": 34962414,
-      "sha256": "bb9bf9707fc55b83634ca1ed98d3f3669943a597a7918b1ce6e67cf5a47bd6b3",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.6/VYBE-v2.0.6.apk"
+      "name": "VYBE-v2.0.7.apk",
+      "size": 34978906,
+      "sizeBytes": 34978906,
+      "sha256": "f76ac968f1e1470de1478fc5b5c5114d30d6b3f241a9e24351d769da4c6fd21c",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.7/VYBE-v2.0.7.apk"
     }
   ]
 }

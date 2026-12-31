@@ -101,6 +101,7 @@ class RhythmApplication : Application(), ImageLoaderFactory {
         // Schedule periodic background new-release checks so alerts arrive even when app is closed.
         CoroutineScope(Dispatchers.IO).launch {
             chromahub.rhythm.app.worker.ArtistReleaseWorker.schedulePeriodic(applicationContext)
+            chromahub.rhythm.app.util.NewYearGreetingScheduler.scheduleOrDeliver(applicationContext)
         }
 
         // Trim caches on startup so storage stays within the user's chosen limit

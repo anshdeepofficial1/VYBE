@@ -229,6 +229,10 @@ fun PlaylistDetailScreen(
     streamingAvailableSongs: List<Song> = emptyList(),
     onSearchOnlineSongs: (suspend (String) -> List<Song>)? = null,
     onAddStreamingSongsToPlaylist: ((List<Song>) -> Unit)? = null,
+    suggestedSongs: List<Song> = emptyList(),
+    isLoadingSuggestions: Boolean = false,
+    onAutoAddSimilarSongs: (() -> Unit)? = null,
+    onRefreshSuggestions: (() -> Unit)? = null,
     onPlayNext: (Song) -> Unit = {},
     onAddToQueue: (Song) -> Unit = {},
     onAddToPlaylist: (Song) -> Unit = {},
@@ -1957,6 +1961,43 @@ fun PlaylistDetailScreen(
                                     )
                                 }
                             }
+
+                            if (!isReorderMode && !isMultiSelectMode && searchQuery.isEmpty() && (suggestedSongs.isNotEmpty() || isLoadingSuggestions || onAutoAddSimilarSongs != null)) {
+                                item(key = "playlist_auto_add_section_tablet") {
+                                    PlaylistAutoAddSuggestionsSection(
+                                        suggestedSongs = suggestedSongs,
+                                        isLoadingSuggestions = isLoadingSuggestions,
+                                        onAutoAddClick = {
+                                            if (onAutoAddSimilarSongs != null) {
+                                                onAutoAddSimilarSongs()
+                                            } else if (suggestedSongs.isNotEmpty()) {
+                                                val batch = suggestedSongs.take(5)
+                                                if (isStreamingPlaylist && onAddStreamingSongsToPlaylist != null) {
+                                                    onAddStreamingSongsToPlaylist(batch)
+                                                } else {
+                                                    musicViewModel.addSongsToPlaylist(batch, playlist.id)
+                                                }
+                                            }
+                                        },
+                                        onPickSongsClick = { showSongPicker = true },
+                                        onAddSingleSong = { song ->
+                                            if (isStreamingPlaylist && onAddStreamingSongsToPlaylist != null) {
+                                                onAddStreamingSongsToPlaylist(listOf(song))
+                                            } else {
+                                                val (count, name) = musicViewModel.addSongsToPlaylist(listOf(song), playlist.id)
+                                                val msg = if (count > 0) "Added ${song.title} to $name" else "Already in playlist"
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onPlaySuggestion = { song ->
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                            onSongClick(song)
+                                        },
+                                        onRefreshSuggestions = onRefreshSuggestions,
+                                        modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                     
@@ -2720,6 +2761,43 @@ fun PlaylistDetailScreen(
                             )
                         }
                     }
+
+                    if (!isReorderMode && !isMultiSelectMode && searchQuery.isEmpty() && (suggestedSongs.isNotEmpty() || isLoadingSuggestions || onAutoAddSimilarSongs != null)) {
+                        item(key = "playlist_auto_add_section_mobile") {
+                            PlaylistAutoAddSuggestionsSection(
+                                suggestedSongs = suggestedSongs,
+                                isLoadingSuggestions = isLoadingSuggestions,
+                                onAutoAddClick = {
+                                    if (onAutoAddSimilarSongs != null) {
+                                        onAutoAddSimilarSongs()
+                                    } else if (suggestedSongs.isNotEmpty()) {
+                                        val batch = suggestedSongs.take(5)
+                                        if (isStreamingPlaylist && onAddStreamingSongsToPlaylist != null) {
+                                            onAddStreamingSongsToPlaylist(batch)
+                                        } else {
+                                            musicViewModel.addSongsToPlaylist(batch, playlist.id)
+                                        }
+                                    }
+                                },
+                                onPickSongsClick = { showSongPicker = true },
+                                onAddSingleSong = { song ->
+                                    if (isStreamingPlaylist && onAddStreamingSongsToPlaylist != null) {
+                                        onAddStreamingSongsToPlaylist(listOf(song))
+                                    } else {
+                                        val (count, name) = musicViewModel.addSongsToPlaylist(listOf(song), playlist.id)
+                                        val msg = if (count > 0) "Added ${song.title} to $name" else "Already in playlist"
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onPlaySuggestion = { song ->
+                                    HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                    onSongClick(song)
+                                },
+                                onRefreshSuggestions = onRefreshSuggestions,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
+                            )
+                        }
+                    }
                 }
                 item { // Extra bottom space for mini player
                     Spacer(modifier = Modifier.height(16.dp)) // Simple spacing
@@ -3460,5 +3538,185 @@ private fun groupedPlaylistDetailItemShape(index: Int, totalCount: Int): Rounded
             bottomEnd = 24.dp
         )
         else -> RoundedCornerShape(6.dp)
+    }
+}
+
+@Composable
+private fun PlaylistAutoAddSuggestionsSection(
+    suggestedSongs: List<Song>,
+    isLoadingSuggestions: Boolean,
+    onAutoAddClick: () -> Unit,
+    onPickSongsClick: () -> Unit,
+    onAddSingleSong: (Song) -> Unit,
+    onPlaySuggestion: (Song) -> Unit,
+    onRefreshSuggestions: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Add Similar Songs",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Matched to this playlist & your listening",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (onRefreshSuggestions != null) {
+                    IconButton(onClick = onRefreshSuggestions, enabled = !isLoadingSuggestions) {
+                        Icon(
+                            imageVector = MaterialSymbolIcon("refresh"),
+                            contentDescription = "Refresh suggestions",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onAutoAddClick,
+                    enabled = !isLoadingSuggestions && suggestedSongs.isNotEmpty(),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = RhythmIcons.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Auto-add songs",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onPickSongsClick,
+                    shape = CircleShape
+                ) {
+                    Icon(
+                        imageVector = RhythmIcons.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = "Pick songs", maxLines = 1)
+                }
+            }
+
+            when {
+                isLoadingSuggestions && suggestedSongs.isEmpty() -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Finding similar tracks...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                suggestedSongs.isNotEmpty() -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        suggestedSongs.take(6).forEach { song ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onPlaySuggestion(song) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context)
+                                            .data(song.artworkUri)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = song.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = song.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = song.artist,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    FilledIconButton(
+                                        onClick = { onAddSingleSong(song) },
+                                        modifier = Modifier.size(36.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = RhythmIcons.Add,
+                                            contentDescription = "Add ${song.title} to playlist",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -313,7 +313,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
 
     val serviceSessions: StateFlow<Map<String, StreamingServiceSession>> = serviceSessionRepository.sessions
     
-    private val _currentService = MutableStateFlow(SourceType.SUBSONIC)
+    private val _currentService = MutableStateFlow(SourceType.YOUTUBE_MUSIC)
     val currentService: StateFlow<SourceType> = _currentService.asStateFlow()
     
     private val _streamingConfig = MutableStateFlow(
@@ -2756,6 +2756,65 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
         return merged.shuffled()
     }
 
+    suspend fun getSimilarSongsForPlaylist(
+        seedSongs: List<StreamingSong>,
+        existingSongIds: Set<String>,
+        limit: Int = 10
+    ): List<StreamingSong> {
+        return kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val activeSeeds = (seedSongs.reversed() + _likedSongs.value + _recommendations.value)
+                .distinctBy { it.id }
+                .take(2)
+            val related = mutableListOf<StreamingSong>()
+            for (seed in activeSeeds) {
+                runCatching { repository.getRelatedTracks(seed.id, limit = 15) }
+                    .onSuccess { related.addAll(it) }
+            }
+            val seedArtistNames = seedSongs.flatMap { song ->
+                song.artistNames.ifEmpty { listOf(song.artist) }
+            }.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+            val seedGenres = seedSongs.mapNotNull { it.genre?.trim()?.lowercase() }
+                .filter { it.isNotBlank() }.toSet()
+            val relatedIds = related.map { it.id }.toSet()
+            val likedIds = _likedSongs.value.map { it.id }.toSet()
+            val existingTitles = seedSongs
+                .map { chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(it.title) }
+                .filter { it.isNotBlank() }
+                .toSet()
+
+            val pool = (related + _recommendations.value + _likedSongs.value + _topCharts.value + _downloadedSongs.value + _allSongs.value)
+                .filter { song ->
+                    song.isPlayable &&
+                        song.id !in existingSongIds &&
+                        !appSettings.hasBlockedArtistInCredit(song.artist, song.artistNames)
+                }
+                .distinctBy { it.id }
+
+            val scored = pool.sortedByDescending { song ->
+                var score = 0
+                if (song.id in relatedIds) score += 10
+                val songArtists = song.artistNames.ifEmpty { listOf(song.artist) }
+                    .map { it.trim().lowercase() }
+                if (songArtists.any { it in seedArtistNames }) score += 5
+                val songGenre = song.genre?.trim()?.lowercase()
+                if (!songGenre.isNullOrBlank() && songGenre in seedGenres) score += 4
+                if (song.id in likedIds) score += 3
+                score
+            }
+
+            val result = ArrayList<StreamingSong>(limit)
+            val seenTitles = HashSet(existingTitles)
+            for (candidate in scored) {
+                if (result.size >= limit) break
+                val titleKey = chromahub.rhythm.app.util.RelatedTrackFilter.normalizeBaseTitle(candidate.title)
+                if (titleKey.isNotBlank() && titleKey in seenTitles) continue
+                if (titleKey.isNotBlank()) seenTitles.add(titleKey)
+                result.add(candidate)
+            }
+            result
+        }
+    }
+
     /**
      * Remove a song from a playlist.
      */
@@ -3228,7 +3287,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
             SourceType.APPLE_MUSIC,
             SourceType.DEEZER,
             SourceType.LOCAL,
-            SourceType.UNKNOWN -> StreamingServiceId.SUBSONIC
+            SourceType.UNKNOWN -> StreamingServiceId.YOUTUBE_MUSIC
         }
     }
 
@@ -3237,7 +3296,7 @@ class StreamingMusicViewModel(application: Application) : AndroidViewModel(appli
         return if (StreamingServiceId.all.contains(normalized)) {
             normalized
         } else {
-            StreamingServiceId.SUBSONIC
+            StreamingServiceId.YOUTUBE_MUSIC
         }
     }
     

@@ -593,11 +593,24 @@ fun UniversalSearchScreen(
                                 .weight(1f)
                                 .fillMaxHeight(),
                             contentPadding = PaddingValues(
-                                top = statusBarsTop + 16.dp,
+                                top = statusBarsTop + 20.dp,
                                 bottom = totalBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            item(key = "tablet_recommended") {
+                                RecommendedForYouSection(
+                                    recommendations = effectiveRecommendations,
+                                    onSongClick = { song ->
+                                        handleAction("STREAMING") { onStreamingSongClick(song) }
+                                    },
+                                    onPlayAll = {
+                                        handleAction("STREAMING") {
+                                            streamingViewModel.playQueue(effectiveRecommendations, 0, shuffle = false)
+                                        }
+                                    }
+                                )
+                            }
                             item(key = "history_header") {
                                 Row(
                                     modifier = Modifier
@@ -666,19 +679,6 @@ fun UniversalSearchScreen(
                                 Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
                                     Material3SettingsGroup(items = historyItems)
                                 }
-                            }
-                            item(key = "tablet_recommended") {
-                                RecommendedForYouSection(
-                                    recommendations = effectiveRecommendations,
-                                    onSongClick = { song ->
-                                        handleAction("STREAMING") { onStreamingSongClick(song) }
-                                    },
-                                    onPlayAll = {
-                                        handleAction("STREAMING") {
-                                            streamingViewModel.playQueue(effectiveRecommendations, 0, shuffle = false)
-                                        }
-                                    }
-                                )
                             }
                         }
 
@@ -761,145 +761,12 @@ fun UniversalSearchScreen(
                             .fillMaxSize()
                             .padding(horizontal = horizontalPadding),
                         contentPadding = PaddingValues(
-                            top = statusBarsTop + 16.dp,
+                            top = statusBarsTop + 20.dp,
                             bottom = totalBottomPadding
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // 1. Recent Searches RIGHT AT THE TOP (expanded when search bar focused, quick pills otherwise)
-                        if (searchHistory.isNotEmpty()) {
-                            item(key = "history_header") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp, bottom = 2.dp)
-                                        .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = context.getString(R.string.search_recent_searches),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                            localViewModel.clearSearchHistory()
-                                        },
-                                        colors = ButtonDefaults.textButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        ),
-                                        shape = CircleShape,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.height(32.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(RhythmIcons.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Text(stringResource(R.string.ui_clear_all), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
-                                        }
-                                    }
-                                }
-                            }
-                            if (isSearchFocused) {
-                                item(key = "history_list") {
-                                    val historyItems = searchHistory.take(8).map { item ->
-                                        Material3SettingsItem(
-                                            icon = MaterialSymbolIcon("history", filled = true),
-                                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            iconBackgroundTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f),
-                                            iconShape = RoundedCornerShape(12.dp),
-                                            title = { Text(item, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                            scope = SettingScope.BOTH,
-                                            trailingContent = {
-                                                IconButton(
-                                                    onClick = {
-                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
-                                                        localViewModel.removeSearchQuery(item)
-                                                    },
-                                                    modifier = Modifier
-                                                        .size(32.dp)
-                                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                                                ) {
-                                                    Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.universalsearchscreen_remove_search), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-                                                }
-                                            },
-                                            onClick = {
-                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                query = item
-                                            }
-                                        )
-                                    }
-                                    Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
-                                        Material3SettingsGroup(items = historyItems)
-                                    }
-                                }
-                            } else {
-                                item(key = "history_chips_row") {
-                                    LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 2.dp),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
-                                    ) {
-                                        items(searchHistory.take(8), key = { "recent_chip_$it" }) { item ->
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .clickable {
-                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                        query = item
-                                                    }
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = MaterialSymbolIcon("history", filled = true),
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Text(
-                                                        text = item,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    IconButton(
-                                                        onClick = {
-                                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
-                                                            localViewModel.removeSearchQuery(item)
-                                                        },
-                                                        modifier = Modifier.size(20.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = MaterialSymbolIcon("close"),
-                                                            contentDescription = stringResource(R.string.universalsearchscreen_remove_search),
-                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // 2. Recommended for You (moved right to the top!)
+                        // 1. Recommended for You right at the top
                         if (effectiveRecommendations.isNotEmpty()) {
                             item(key = "recommended_for_you") {
                                 RecommendedForYouSection(
@@ -1082,6 +949,139 @@ fun UniversalSearchScreen(
                                     query = genre
                                 }
                             )
+                        }
+
+                        // Recent Searches placed below discovery & browse sections
+                        if (searchHistory.isNotEmpty()) {
+                            item(key = "history_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp, bottom = 2.dp)
+                                        .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = context.getString(R.string.search_recent_searches),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                            localViewModel.clearSearchHistory()
+                                        },
+                                        colors = ButtonDefaults.textButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            contentColor = MaterialTheme.colorScheme.error
+                                        ),
+                                        shape = CircleShape,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(RhythmIcons.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                                            Text(stringResource(R.string.ui_clear_all), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                                        }
+                                    }
+                                }
+                            }
+                            if (isSearchFocused) {
+                                item(key = "history_list") {
+                                    val historyItems = searchHistory.take(8).map { item ->
+                                        Material3SettingsItem(
+                                            icon = MaterialSymbolIcon("history", filled = true),
+                                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            iconBackgroundTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f),
+                                            iconShape = RoundedCornerShape(12.dp),
+                                            title = { Text(item, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            scope = SettingScope.BOTH,
+                                            trailingContent = {
+                                                IconButton(
+                                                    onClick = {
+                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.HEAVY)
+                                                        localViewModel.removeSearchQuery(item)
+                                                    },
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                                                ) {
+                                                    Icon(MaterialSymbolIcon("clear", filled = true), contentDescription = stringResource(R.string.universalsearchscreen_remove_search), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                                                }
+                                            },
+                                            onClick = {
+                                                HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                query = item
+                                            }
+                                        )
+                                    }
+                                    Box(modifier = Modifier.animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))) {
+                                        Material3SettingsGroup(items = historyItems)
+                                    }
+                                }
+                            } else {
+                                item(key = "history_chips_row") {
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 2.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                    ) {
+                                        items(searchHistory.take(8), key = { "recent_chip_$it" }) { item ->
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                        query = item
+                                                    }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = MaterialSymbolIcon("history", filled = true),
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Text(
+                                                        text = item,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    IconButton(
+                                                        onClick = {
+                                                            HapticUtils.performHapticFeedback(context, haptics, HapticType.LIGHT)
+                                                            localViewModel.removeSearchQuery(item)
+                                                        },
+                                                        modifier = Modifier.size(20.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = MaterialSymbolIcon("close"),
+                                                            contentDescription = stringResource(R.string.universalsearchscreen_remove_search),
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

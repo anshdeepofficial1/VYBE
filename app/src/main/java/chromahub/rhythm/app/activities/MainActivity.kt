@@ -1581,6 +1581,7 @@ class MainActivity : AppCompatActivity() {
     private fun getStepName(step: OnboardingStep): String {
         return when (step) {
             OnboardingStep.WELCOME -> "Welcome"
+            OnboardingStep.LITE_MODE -> "Lite Mode"
             OnboardingStep.APP_MODE_CHOICE -> "App Mode Choice"
             OnboardingStep.STREAMING_SERVICE_CHOICE -> "Streaming Service Choice"
             OnboardingStep.STREAMING_SETUP -> "Streaming Setup"

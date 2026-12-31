@@ -72,6 +72,7 @@ import chromahub.rhythm.app.features.local.presentation.viewmodel.MusicViewModel
 import chromahub.rhythm.app.shared.presentation.viewmodel.AppUpdaterViewModel
 import chromahub.rhythm.app.shared.presentation.viewmodel.rememberAppUpdaterViewModel
 import chromahub.rhythm.app.features.streaming.presentation.viewmodel.StreamingMusicViewModel
+import chromahub.rhythm.app.util.DeviceCapabilityHelper
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -202,7 +203,17 @@ fun PermissionHandler(
         )
     }
 
+    fun ensureSafeStreamingService() {
+        val currentService = appSettings.streamingService.value
+        val isLegacyServerSelected = currentService == "JELLYFIN" || currentService == "SUBSONIC"
+        val isLegacyServerConnected = streamingViewModel.serviceSessions.value[currentService]?.isConnected == true
+        if (isLegacyServerSelected && !isLegacyServerConnected) {
+            appSettings.setStreamingService("YOUTUBE_MUSIC")
+        }
+    }
+
     fun completeOnboardingNow() {
+        ensureSafeStreamingService()
         tourWasReset = false // Clear reset flag before completing so the remember lambda sees false
         appSettings.setOnboardingCompleted(true)
         currentOnboardingStep = OnboardingStep.COMPLETE
@@ -354,6 +365,11 @@ fun PermissionHandler(
                 onNextStep = {
                     when (currentOnboardingStep) {
                         OnboardingStep.WELCOME -> {
+                            ensureSafeStreamingService()
+                            currentOnboardingStep = OnboardingStep.LITE_MODE
+                        }
+                        OnboardingStep.LITE_MODE -> {
+                            appSettings.setLiteModePromptShown(true)
                             currentOnboardingStep = if (appSettings.appMode.value == "STREAMING") {
                                 OnboardingStep.FULL_TOUR_PROMPT
                             } else {
@@ -368,7 +384,18 @@ fun PermissionHandler(
                             }
                         }
                         OnboardingStep.STREAMING_SERVICE_CHOICE -> currentOnboardingStep = OnboardingStep.FULL_TOUR_PROMPT
-                        OnboardingStep.STREAMING_SETUP -> currentOnboardingStep = OnboardingStep.SETUP_FINISHED
+                        OnboardingStep.STREAMING_SETUP -> {
+                            ensureSafeStreamingService()
+                            val activeService = appSettings.streamingService.value
+                            if (activeService == "YOUTUBE_MUSIC" && !streamingViewModel.youtubeAccount.value.isConnected) {
+                                streamingViewModel.connectYouTubeAnonymous()
+                            }
+                            if (continueFullTour) {
+                                currentOnboardingStep = OnboardingStep.SETUP_FINISHED
+                            } else {
+                                completeOnboardingNow()
+                            }
+                        }
                         OnboardingStep.PERMISSIONS -> {
                             // Handle based on current permission state
                             when (permissionScreenState) {
@@ -447,8 +474,9 @@ fun PermissionHandler(
                 },
                 onPrevStep = {
                     when (currentOnboardingStep) {
-                        OnboardingStep.APP_MODE_CHOICE -> currentOnboardingStep = OnboardingStep.WELCOME
-                        OnboardingStep.PERMISSIONS -> currentOnboardingStep = OnboardingStep.APP_MODE_CHOICE
+                        OnboardingStep.LITE_MODE -> currentOnboardingStep = OnboardingStep.WELCOME
+                        OnboardingStep.APP_MODE_CHOICE -> currentOnboardingStep = OnboardingStep.LITE_MODE
+                        OnboardingStep.PERMISSIONS -> currentOnboardingStep = OnboardingStep.LITE_MODE
                         OnboardingStep.STREAMING_SERVICE_CHOICE -> currentOnboardingStep = OnboardingStep.WELCOME
                         OnboardingStep.STREAMING_SETUP -> {
                             currentOnboardingStep = if (continueFullTour) {
@@ -466,7 +494,7 @@ fun PermissionHandler(
                         }
                         OnboardingStep.FULL_TOUR_PROMPT -> {
                             currentOnboardingStep = if (appSettings.appMode.value == "STREAMING") {
-                                OnboardingStep.WELCOME
+                                OnboardingStep.LITE_MODE
                             } else {
                                 OnboardingStep.MEDIA_SCAN
                             }
@@ -511,7 +539,21 @@ fun PermissionHandler(
                 },
                 onSkipFullTour = {
                     continueFullTour = false
-                    completeOnboardingNow()
+                    ensureSafeStreamingService()
+                    val assessment = DeviceCapabilityHelper.assess(context)
+                    when {
+                        assessment.requiresLiteMode && !appSettings.isLiteModePromptShown() -> {
+                            appSettings.setBatterySaverEnabled(true)
+                            currentOnboardingStep = OnboardingStep.LITE_MODE
+                        }
+                        appSettings.appMode.value == "STREAMING" && !streamingViewModel.youtubeAccount.value.isConnected -> {
+                            appSettings.setStreamingService("YOUTUBE_MUSIC")
+                            currentOnboardingStep = OnboardingStep.STREAMING_SETUP
+                        }
+                        else -> {
+                            completeOnboardingNow()
+                        }
+                    }
                 },
                 onRequestAgain = {
                     // This is for "Open App Settings" or re-requesting permissions
