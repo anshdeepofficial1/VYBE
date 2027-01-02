@@ -41,6 +41,16 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     private var strength: Short = 0
     @Volatile
     private var enabled: Boolean = false
+    @Volatile
+    private var speakerProtectionEnabled: Boolean = false
+
+    fun setSpeakerProtection(enable: Boolean) {
+        this.speakerProtectionEnabled = enable
+        runCatching { Log.d(TAG, "Spatialization speaker protection: $enable") }
+    }
+
+    fun isSpeakerProtectionEnabled(): Boolean =
+        parentProcessor?.isSpeakerProtectionEnabled() ?: speakerProtectionEnabled
     
     /**
      * Set the parent processor for dynamic synchronization
@@ -74,7 +84,7 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     override fun isEnabled(): Boolean = parentProcessor?.isEnabled() ?: enabled
 
     override fun isBypassed(): Boolean {
-        return !isEnabled() || getStrength() == 0.toShort() || channelCount != 2
+        return !isEnabled() || getStrength() == 0.toShort() || channelCount != 2 || isSpeakerProtectionEnabled()
     }
     
     /**
@@ -86,18 +96,18 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
     override fun processSamples(samples: ShortArray, sampleCount: Int) {
         val currentEnabled = isEnabled()
         val currentStrength = getStrength()
-        if (!currentEnabled || currentStrength == 0.toShort() || channelCount != 2) {
-            return // Only works for stereo, pass through otherwise
+        if (!currentEnabled || currentStrength == 0.toShort() || channelCount != 2 || isSpeakerProtectionEnabled()) {
+            return // Only works for stereo headphones/BT/USB, bypass on mono or built-in speakers
         }
         
-        // Convert strength (0-1000) to width multiplier (1.0-3.0)
-        // Using a carefully tuned curve for natural and musical spatial imaging
+        // Safe musical width curve (1.0x to 1.65x) with exact worst-case headroom (1 / width)
+        // so even full-scale anti-phase stereo signals never clip or distort.
         val width = when {
-            currentStrength == 0.toShort() -> 1.0f
-            currentStrength <= 300 -> 1.0f + (currentStrength / 300.0f) * 0.5f  // 0-300 = 1.0-1.5x (subtle)
-            currentStrength <= 700 -> 1.5f + ((currentStrength - 300) / 400.0f) * 0.8f  // 300-700 = 1.5-2.3x (medium)
-            else -> 2.3f + ((currentStrength - 700) / 300.0f) * 0.7f  // 700-1000 = 2.3-3.0x (wide)
+            currentStrength <= 300 -> 1.0f + (currentStrength / 300.0f) * 0.22f
+            currentStrength <= 700 -> 1.22f + ((currentStrength - 300) / 400.0f) * 0.23f
+            else -> 1.45f + ((currentStrength - 700) / 300.0f) * 0.20f
         }
+        val headroom = 1.0f / width
         
         // Process stereo pairs (L, R, L, R, ...)
         for (i in 0 until sampleCount - 1 step 2) {
@@ -109,12 +119,12 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
             val mid = (left + right) * 0.5f  // Center/mono content (vocals, bass, kick)
             val side = (left - right) * 0.5f  // Stereo/width content (reverb, panning, ambience)
             
-            // Apply stereo widening by amplifying the side signal
+            // Apply stereo widening by amplifying the side signal with headroom scaling
             val wideSide = side * width
             
             // M/S decoding with widened side - reconstruct enhanced stereo
-            val newLeft = mid + wideSide
-            val newRight = mid - wideSide
+            val newLeft = (mid + wideSide) * headroom
+            val newRight = (mid - wideSide) * headroom
             
             // Apply soft clipping to prevent harsh distortion at extreme widths
             val clippedLeft = softClip(newLeft)
@@ -142,7 +152,7 @@ class RhythmSpatializationProcessor : RhythmAudioProcessor() {
         val absValue = kotlin.math.abs(x)
         
         // Check if we're already in linear region
-        val threshold = 0.8f
+        val threshold = 0.92f
         if (absValue <= threshold) {
             return x
         }

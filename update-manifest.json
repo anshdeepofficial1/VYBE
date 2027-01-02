@@ -1,19 +1,43 @@
 {
   "schemaVersion": 1,
   "packageName": "com.vybe.musicplayer",
-  "versionName": "2.0.7",
-  "versionCode": 20007,
-  "tag": "v2.0.7",
-  "title": "VYBE 2.0.7",
-  "notes": "WHAT'S NEW IN 2.0.7\n\n- Clean Onboarding Skip Flow: Skipping the full tour now routes directly to YouTube Music sign-in or guest mode instead of hitting unconnected Subsonic/Jellyfin errors.\n- Device-Aware Lite Mode: New hardware check right after Welcome classifies your phone (Essential, Recommended, or Optional), keeps Lite Mode on by default, still shows on skip for lower-end devices, and enables Lite Mode once for existing users for smoother performance.\n- Stronger Search & Better Layout: Moves Recent Searches below Recommended and Trending sections with cleaner status-bar spacing, searches multiple online sources in parallel, and ranks exact song/artist matches first.\n- Playlist Auto-Add Similar Songs: Adds an Add Similar Songs section under both streaming and local playlists with one-tap auto-add, manual song picker, and inline track suggestions.\n- Smart Up Next Queue Enabled: Auto-add related tracks below played songs stays enabled by default and is turned on once for existing users.\n- Happy New Year 2027 Greeting: Schedules an automatic one-time New Year wish at 12:00 AM on January 1, 2027 (plus an entry in your Notification Inbox).",
+  "versionName": "2.0.8",
+  "versionCode": 20008,
+  "tag": "v2.0.8",
+  "title": "VYBE 2.0.8",
+  "notes": "WHAT'S NEW IN 2.0.8\n\n- Built-In Speaker Protection: Eliminates crackling and distortion on budget and older phone speakers with an automatic 80 Hz sub-bass roll-off, sub-bass boost cap, spatializer bypass, and extra safety headroom when playing through the device speaker (full bass returns automatically on headphones, Bluetooth, or USB DACs).\n- Clean Clip-Free Equalizer, Bass Boost & Spatializer: Adds true cascaded biquad peak-gain headroom compensation, tunes Bass Boost to a clean 1.0x–2.0x range, sets Spatializer width to 1.0x–1.65x with exact 1/width headroom, and smooths ReplayGain DRC limiting.\n- Smarter Audio Decoding & Lite Mode Unlock: Prefers native hardware decoders first (with software fallback only when needed) and decouples forced hardware audio offload from Lite Mode Auto so older OEM DSPs stay clean and Smart EQ remains unlocked.\n- Truly Device-Aware Lite Mode: Checks RAM, total storage, and free space so Lite Mode only turns on automatically for low-RAM, low-storage, or older phones — keeping 8 GB / 256 GB+ devices on full visuals by default (and restoring them automatically if v2.0.7 turned Lite Mode on).\n- Split-ABI Release APKs: Every release now ships 4 verified APKs (arm64-v8a, armeabi-v7a, x86_64, and Universal) for smaller, faster downloads.",
   "assets": [
     {
       "abi": "universal",
-      "name": "VYBE-v2.0.7.apk",
+      "name": "VYBE-v2.0.8-Universal.apk",
       "size": 34978906,
       "sizeBytes": 34978906,
-      "sha256": "f76ac968f1e1470de1478fc5b5c5114d30d6b3f241a9e24351d769da4c6fd21c",
-      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.7/VYBE-v2.0.7.apk"
+      "sha256": "77c16f114089b51a01bf629d04a90b446cc2ab6d15e7e9e26a4d52a669bf9fa4",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.8/VYBE-v2.0.8-Universal.apk"
+    },
+    {
+      "abi": "arm64-v8a",
+      "name": "VYBE-v2.0.8-arm64-v8a.apk",
+      "size": 27216054,
+      "sizeBytes": 27216054,
+      "sha256": "6a8dd4e70173a22925c0323457a8c8fc247cbfde55faf9b92665873f16dc9e04",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.8/VYBE-v2.0.8-arm64-v8a.apk"
+    },
+    {
+      "abi": "armeabi-v7a",
+      "name": "VYBE-v2.0.8-armeabi-v7a.apk",
+      "size": 26670548,
+      "sizeBytes": 26670548,
+      "sha256": "6671e9f12b66767fec329de07ae965bc0ddb79d718a015e13046896d7b5129c0",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.8/VYBE-v2.0.8-armeabi-v7a.apk"
+    },
+    {
+      "abi": "x86_64",
+      "name": "VYBE-v2.0.8-x86_64.apk",
+      "size": 27310501,
+      "sizeBytes": 27310501,
+      "sha256": "e1b47159dc6d3a75853fe08d2204abe197738776ce61da702cd8cddcd59b50fa",
+      "url": "https://github.com/anshdeepofficial1/VYBE/releases/download/v2.0.8/VYBE-v2.0.8-x86_64.apk"
     }
   ]
 }

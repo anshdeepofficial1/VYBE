@@ -114,19 +114,28 @@ class AdaptiveDynamicRangeCompression {
             
             // Multiply rectified overshoot with slope
             val cv = rect * slope
-            val prevState = state
             val alpha = if (cv <= state) alphaAttack else alphaRelease
             state = alpha * state + (1.0f - alpha) * cv
-            compressorGain *= exp(state - prevState)
+            compressorGain = exp(state)
 
-            // Apply compressor gain to all channels in the frame
+            // Apply compressor gain to all channels in the frame with smooth soft-knee ceiling
+            val kneeLimit = kFixedPointLimit * 0.94f
+            val maxOver = kFixedPointLimit - kneeLimit
             for (c in 0 until channelCount) {
                 val index = i * channelCount + c
                 if (index < inputFloatBuffer.limit()) {
                     val sample = inputFloatBuffer.get(index)
                     val vVal = sample * inputAmp * scale
                     val x = vVal * compressorGain * postAmp
-                    val clamped = max(-kFixedPointLimit, min(kFixedPointLimit, x))
+                    val absX = abs(x)
+                    val limited = if (absX <= kneeLimit) {
+                        x
+                    } else {
+                        val over = absX - kneeLimit
+                        val sign = if (x >= 0f) 1f else -1f
+                        sign * (kneeLimit + over / (1.0f + over / maxOver))
+                    }
+                    val clamped = max(-kFixedPointLimit, min(kFixedPointLimit, limited))
                     outputFloatBuffer.put(index, clamped * inverseScale)
                 }
             }

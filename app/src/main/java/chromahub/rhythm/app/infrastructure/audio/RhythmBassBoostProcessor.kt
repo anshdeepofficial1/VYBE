@@ -39,6 +39,16 @@ class RhythmBassBoostProcessor : RhythmAudioProcessor() {
     private var strength: Short = 0
     @Volatile
     private var enabled: Boolean = false
+    @Volatile
+    private var speakerProtectionEnabled: Boolean = false
+
+    fun setSpeakerProtection(enable: Boolean) {
+        this.speakerProtectionEnabled = enable
+        runCatching { Log.d(TAG, "Bass boost speaker protection: $enable") }
+    }
+
+    fun isSpeakerProtectionEnabled(): Boolean =
+        parentProcessor?.isSpeakerProtectionEnabled() ?: speakerProtectionEnabled
     
     // Filter state (per channel) - maintains continuity across buffers
     private var prevSample = FloatArray(2) // Support stereo
@@ -137,7 +147,7 @@ class RhythmBassBoostProcessor : RhythmAudioProcessor() {
         val absValue = kotlin.math.abs(sample)
         
         // Check if we're in linear region (no limiting needed)
-        val threshold = 0.8f
+        val threshold = 0.92f
         if (absValue <= threshold) {
             return sample
         }
@@ -153,8 +163,14 @@ class RhythmBassBoostProcessor : RhythmAudioProcessor() {
     
     override fun processSamples(samples: ShortArray, sampleCount: Int) {
         val currentEnabled = isEnabled()
-        val currentStrength = getStrength()
-        if (!currentEnabled || currentStrength == 0.toShort()) {
+        val rawStrength = getStrength().toInt().coerceIn(0, 1000)
+        // On built-in phone speakers, cap bass boost so tiny drivers do not rattle or buzz.
+        val currentStrength = if (isSpeakerProtectionEnabled()) {
+            rawStrength.coerceAtMost(250)
+        } else {
+            rawStrength
+        }
+        if (!currentEnabled || currentStrength == 0) {
             return // Pass through unchanged for maximum efficiency
         }
         
@@ -163,14 +179,14 @@ class RhythmBassBoostProcessor : RhythmAudioProcessor() {
             updateFilterCoeff()
         }
         
-        // Convert strength (0-1000) to linear gain (1.0-4.0)
-        // Using a logarithmic curve for more natural and musical response
+        // Safe musical gain curve (1.0x to 2.0x = 0 to +6 dB) with automatic headroom attenuation
+        // to eliminate harsh bass clipping/crackling previously caused by 4.0x (+12 dB) boosts.
         val gain = when {
-            currentStrength == 0.toShort() -> 1.0f
-            currentStrength <= 100 -> 1.0f + (currentStrength / 100.0f) * 0.3f  // 0-100 = 1.0-1.3x (subtle)
-            currentStrength <= 500 -> 1.3f + ((currentStrength - 100) / 400.0f) * 0.9f  // 100-500 = 1.3-2.2x (medium)
-            else -> 2.2f + ((currentStrength - 500) / 500.0f) * 1.8f  // 500-1000 = 2.2-4.0x (strong)
+            currentStrength <= 100 -> 1.0f + (currentStrength / 100.0f) * 0.18f
+            currentStrength <= 500 -> 1.18f + ((currentStrength - 100) / 400.0f) * 0.37f
+            else -> 1.55f + ((currentStrength - 500) / 500.0f) * 0.45f
         }
+        val headroom = 1.0f / (1.0f + (gain - 1.0f) * 0.85f)
         
         val activeChannels = if (channelCount > 0) channelCount else 1
         
@@ -187,9 +203,9 @@ class RhythmBassBoostProcessor : RhythmAudioProcessor() {
                 prevSample[channelIdx] = lowPass
             }
             
-            // Mix original signal with amplified bass
+            // Mix original signal with amplified bass and apply headroom compensation
             val bassBoost = lowPass * (gain - 1.0f)
-            val output = input + bassBoost
+            val output = (input + bassBoost) * headroom
             
             // Apply soft-knee limiting to prevent hard clipping distortion
             val limited = softLimitSample(output)

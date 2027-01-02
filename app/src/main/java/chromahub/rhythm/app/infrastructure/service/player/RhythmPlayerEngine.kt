@@ -586,7 +586,9 @@ class RhythmPlayerEngine(
             }
         }.apply {
             val extensionMode = if (appSettings.decoderExtensionsEnabled.value) {
-                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                // Prefer native hardware decoders first and fall back to FFmpeg only for formats
+                // the platform cannot decode, preventing CPU underrun crackles on older devices.
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
             } else {
                 DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
             }

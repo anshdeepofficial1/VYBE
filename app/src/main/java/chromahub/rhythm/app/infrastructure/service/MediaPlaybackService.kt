@@ -252,6 +252,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                 android.media.AudioManager.ACTION_HEADSET_PLUG,
                 android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
                     Log.d(TAG, "Audio routing change broadcast ($action): updating playback quality")
+                    syncSpeakerProtection()
                     updatePlaybackQuality()
                     if (::rhythmPlayerEngine.isInitialized) {
                         rhythmPlayerEngine.setPreferredAudioDevice(null)
@@ -698,6 +699,7 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
             rhythmMonoAudioProcessor = chromahub.rhythm.app.infrastructure.audio.RhythmMonoAudioProcessor().apply {
                 setEnabled(appSettings.monoAudioEnabled.value)
             }
+            syncSpeakerProtection()
             isBassBoostAvailable = true
             appSettings.setBassBoostAvailable(true)
             Log.d(TAG, "Rhythm audio processors initialized early with saved settings (eq=${appSettings.equalizerEnabled.value}, mono=${appSettings.monoAudioEnabled.value}, bass=${appSettings.bassBoostEnabled.value}, spatial=${appSettings.virtualizerEnabled.value})")
@@ -757,9 +759,11 @@ class MediaPlaybackService : MediaLibraryService(), Player.Listener {
                 val audioManager = getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
                 audioManager?.registerAudioDeviceCallback(object : android.media.AudioDeviceCallback() {
                     override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                        syncSpeakerProtection()
                         updatePlaybackQuality()
                     }
                     override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
+                        syncSpeakerProtection()
                         updatePlaybackQuality()
                     }
                 }, android.os.Handler(android.os.Looper.getMainLooper()))
@@ -1323,6 +1327,11 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
         // Try to initialize audio effects (might fail if session ID not ready)
         initializeAudioEffects()
         serviceScope.launch {
+            appSettings.speakerProtectionEnabled.collect {
+                syncSpeakerProtection()
+            }
+        }
+        serviceScope.launch {
             appSettings.audioRoutingMode.collect { routingMode ->
                 applyUsbExclusiveRoutingPreference()
                 if (routingMode == "app") {
@@ -1335,8 +1344,11 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                     }
                     setEqualizerEnabledSafe(false)
                     rhythmEqualizerProcessor?.setEnabled(false)
+                    rhythmEqualizerProcessor?.setSpeakerProtection(false)
                     rhythmBassBoostProcessor?.setEnabled(false)
+                    rhythmBassBoostProcessor?.setSpeakerProtection(false)
                     rhythmSpatializationProcessor?.setEnabled(false)
+                    rhythmSpatializationProcessor?.setSpeakerProtection(false)
                     rhythmMonoAudioProcessor?.setEnabled(false)
                     if (::rhythmPlayerEngine.isInitialized) {
                         rhythmPlayerEngine.applyReplayGainSettings(false)
@@ -3323,6 +3335,7 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
             val isBt = (bluetoothDevice != null || btInfo != null) && isA2dpOn && !isSpeakerForced
             val isUsb = usbDevice != null
             val isWired = wiredDevice != null && !isBt && !isUsb
+            syncSpeakerProtection(isBuiltInSpeakerOverride = !isUsb && !isBt && !isWired)
 
             val isBitPerfect = isUsb && (appSettings.audioRoutingMode.value == "app")
 
@@ -4051,6 +4064,50 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                 Log.e(TAG, "Failed to create mono audio processor", e)
             }
         }
+        syncSpeakerProtection()
+    }
+
+    private fun isCurrentlyBuiltInSpeakerOutput(): Boolean {
+        return try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return true
+            val outputs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            } else emptyArray()
+            val hasUsb = outputs.any {
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+            }
+            val hasWired = outputs.any {
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+            }
+            val hasBtDevice = outputs.any {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+            }
+            val isA2dpOn = try { am.isBluetoothA2dpOn } catch (_: Exception) { true }
+            val routerDefault = try {
+                androidx.mediarouter.media.MediaRouter.getInstance(this).selectedRoute.isDefault
+            } catch (_: Exception) { false }
+            val isSpeakerForced = routerDefault && !hasUsb && !hasWired
+            val isBt = (hasBtDevice || btInfo != null) && isA2dpOn && !isSpeakerForced
+            !hasUsb && !hasWired && !isBt
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to check speaker output route", e)
+            false
+        }
+    }
+
+    private fun syncSpeakerProtection(isBuiltInSpeakerOverride: Boolean? = null) {
+        if (!::appSettings.isInitialized) return
+        val isBitPerfect = appSettings.audioRoutingMode.value == "app"
+        val isBuiltInSpeaker = isBuiltInSpeakerOverride ?: isCurrentlyBuiltInSpeakerOutput()
+        val speakerSafe = !isBitPerfect && appSettings.speakerProtectionEnabled.value && isBuiltInSpeaker
+        rhythmEqualizerProcessor?.setSpeakerProtection(speakerSafe)
+        rhythmBassBoostProcessor?.setSpeakerProtection(speakerSafe)
+        rhythmSpatializationProcessor?.setSpeakerProtection(speakerSafe)
     }
 
     fun initializeAudioEffects() {
@@ -4141,11 +4198,16 @@ notificationManager.createNotificationChannel(sleepTimerChannel)
                     }
                 }
                 setEqualizerEnabledSafe(false)
+                rhythmEqualizerProcessor?.setSpeakerProtection(false)
                 rhythmBassBoostProcessor?.setEnabled(false)
+                rhythmBassBoostProcessor?.setSpeakerProtection(false)
                 rhythmSpatializationProcessor?.setEnabled(false)
+                rhythmSpatializationProcessor?.setSpeakerProtection(false)
                 rhythmMonoAudioProcessor?.setEnabled(false)
                 return
             }
+
+            syncSpeakerProtection()
 
             if (rhythmEqualizerProcessor != null) {
                 val shouldBeEnabled = appSettings.equalizerEnabled.value

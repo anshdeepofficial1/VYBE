@@ -4649,6 +4649,20 @@ fun EnhancedLiteModeContent(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
+                        if (assessment.totalStorageGb > 0.0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = tierOnContainerColor.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "%.0f GB".format(assessment.totalStorageGb),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = tierOnContainerColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                         Surface(
                             shape = CircleShape,
                             color = tierOnContainerColor.copy(alpha = 0.14f)

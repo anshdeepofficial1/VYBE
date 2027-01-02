@@ -33,8 +33,8 @@ android {
         
         val overrideVersionCode = project.findProperty("versionCodeOverride")?.toString()?.toIntOrNull()
         val overrideVersionName = project.findProperty("versionNameOverride")?.toString()
-        versionCode = overrideVersionCode ?: 20007
-        versionName = overrideVersionName ?: "2.0.7"
+        versionCode = overrideVersionCode ?: 20008
+        versionName = overrideVersionName ?: "2.0.8"
 
         val overrideReleaseDate = project.findProperty("releaseDateOverride")?.toString()
         buildConfigField("String", "RELEASE_DATE", "\"${overrideReleaseDate ?: "2026-11-01"}\"")
@@ -248,13 +248,13 @@ android {
         }
     }
 
-    // ABI splits: create smaller per-architecture APKs (reduces size by ~5–10 MB each)
+    // ABI splits: build 4 release APKs matching AniDash (arm64-v8a, armeabi-v7a, x86_64, Universal)
     splits {
         abi {
-            isEnable = false
+            isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-            isUniversalApk = true // also keep a universal APK for IzzyOnDroid/F-Droid
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
         }
     }
 
@@ -277,17 +277,14 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            val abiSuffix = output.filters
+            val abiIdentifier = output.filters
                 .find { it.filterType == FilterConfiguration.FilterType.ABI }
                 ?.identifier
-                ?.let { "-$it" }
-                ?: ""
+            val abiSuffix = if (abiIdentifier != null) "-$abiIdentifier" else "-Universal"
 
             val version = android.defaultConfig.versionName
             val fileName = when {
-                variant.name == "githubRelease" && abiSuffix.isEmpty() -> "VYBE-v$version.apk"
                 variant.name == "githubRelease" -> "VYBE-v$version$abiSuffix.apk"
-                variant.name == "fdroidRelease" && abiSuffix.isEmpty() -> "VYBE-v$version-fdroid.apk"
                 variant.name == "fdroidRelease" -> "VYBE-v$version-fdroid$abiSuffix.apk"
                 else -> "VYBE-v$version-${variant.name}$abiSuffix.apk"
             }

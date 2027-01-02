@@ -167,6 +167,7 @@ class AppSettings private constructor(context: Context) {
         // Battery Saver Settings
         private const val KEY_BATTERY_SAVER_ENABLED = "battery_saver_enabled"
         private const val KEY_LITE_MODE_V207_MIGRATED = "lite_mode_v207_migrated"
+        private const val KEY_LITE_MODE_DEVICE_AWARE_V208_MIGRATED = "lite_mode_device_aware_v208_migrated"
         private const val KEY_AUTO_ADD_QUEUE_V207_MIGRATED = "auto_add_queue_v207_migrated"
         private const val KEY_LITE_MODE_PROMPT_SHOWN = "lite_mode_prompt_shown"
         private const val KEY_BATTERY_SAVER_MODE = "battery_saver_mode" // "auto" or "manual"
@@ -282,6 +283,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_VIRTUALIZER_ENABLED = "virtualizer_enabled"
         private const val KEY_VIRTUALIZER_STRENGTH = "virtualizer_strength"
         private const val KEY_MONO_AUDIO_ENABLED = "mono_audio_enabled"
+        private const val KEY_SPEAKER_PROTECTION_ENABLED = "speaker_protection_enabled"
         private const val KEY_CUSTOM_EQUALIZER_PRESETS = "custom_equalizer_presets"
         private const val KEY_EQUALIZER_PRESET_ORDER = "equalizer_preset_order"
         private const val KEY_HIDDEN_EQUALIZER_PRESETS = "hidden_equalizer_presets"
@@ -1366,6 +1368,9 @@ class AppSettings private constructor(context: Context) {
     
     private val _monoAudioEnabled = MutableStateFlow(prefs.getBoolean(KEY_MONO_AUDIO_ENABLED, false))
     val monoAudioEnabled: StateFlow<Boolean> = _monoAudioEnabled.asStateFlow()
+
+    private val _speakerProtectionEnabled = MutableStateFlow(prefs.getBoolean(KEY_SPEAKER_PROTECTION_ENABLED, true))
+    val speakerProtectionEnabled: StateFlow<Boolean> = _speakerProtectionEnabled.asStateFlow()
     
     val defaultEqualizerPresetOrder = listOf(
         "Flat", "Rock", "Pop", "Jazz", "Classical", "Electronic",
@@ -2328,8 +2333,14 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     private val _stuckPlayerDetectionEnabled = MutableStateFlow(prefs.getBoolean(KEY_STUCK_PLAYER_DETECTION_ENABLED, true))
     val stuckPlayerDetectionEnabled: StateFlow<Boolean> = _stuckPlayerDetectionEnabled.asStateFlow()
 
-    // Battery Saver / Lite Mode StateFlows (enabled by default for smoothness on all devices)
-    private val _batterySaverEnabled = MutableStateFlow(prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, true))
+    // Battery Saver / Lite Mode StateFlows (device-aware: ON only for low-RAM / low-storage / older devices)
+    private val _batterySaverEnabled = MutableStateFlow(
+        if (prefs.contains(KEY_BATTERY_SAVER_ENABLED)) {
+            prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, false)
+        } else {
+            chromahub.rhythm.app.util.DeviceCapabilityHelper.assess(context).defaultLiteModeEnabled
+        }
+    )
     val batterySaverEnabled: StateFlow<Boolean> = _batterySaverEnabled.asStateFlow()
 
     private val _batterySaverMode = MutableStateFlow(prefs.getString(KEY_BATTERY_SAVER_MODE, "auto") ?: "auto")
@@ -2383,8 +2394,9 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         val mode = _batterySaverMode.value
         val enableOffloadInManual = _batterySaverEnableOffload.value
         val baseOffload = _audioOffloadEnabled.value
-        
-        return baseOffload || (masterEnabled && (mode == "auto" || enableOffloadInManual))
+        // Avoid forcing hardware audio offload in default Lite Mode ("auto"): many older or
+        // budget OEM offload DSPs crackle/distort and disable Smart EQ & Speaker Protection.
+        return baseOffload || (masterEnabled && mode == "manual" && enableOffloadInManual)
     }
 
     private fun calculateIsMarqueeActive(): Boolean {
@@ -2619,17 +2631,19 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
     }
 
     /**
-     * One-time v2.0.7 migration: turn Lite Mode ON for everyone who previously had it off
-     * (so lower-end devices immediately get smooth performance) and guarantee auto-add queue
-     * is enabled by default. Users can still toggle either option afterward.
+     * Device-aware Lite Mode migration: only turn Lite Mode ON automatically on low-RAM,
+     * low-storage, or older devices (fixing v2.0.7 which turned it on for 8/256 GB+ phones too),
+     * and guarantee auto-add queue is enabled once. Users can always toggle either afterward.
      */
     private fun migrateV207DefaultsIfNeeded() {
-        if (!prefs.getBoolean(KEY_LITE_MODE_V207_MIGRATED, false)) {
+        if (!prefs.getBoolean(KEY_LITE_MODE_DEVICE_AWARE_V208_MIGRATED, false)) {
+            val recommendedLite = chromahub.rhythm.app.util.DeviceCapabilityHelper.assess(context).defaultLiteModeEnabled
             prefs.edit {
-                putBoolean(KEY_BATTERY_SAVER_ENABLED, true)
+                putBoolean(KEY_BATTERY_SAVER_ENABLED, recommendedLite)
                 putBoolean(KEY_LITE_MODE_V207_MIGRATED, true)
+                putBoolean(KEY_LITE_MODE_DEVICE_AWARE_V208_MIGRATED, true)
             }
-            _batterySaverEnabled.value = true
+            _batterySaverEnabled.value = recommendedLite
             updateDerivedSettings()
         }
         if (!prefs.getBoolean(KEY_AUTO_ADD_QUEUE_V207_MIGRATED, false)) {
@@ -2668,6 +2682,11 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         prefs.edit { putBoolean(KEY_AUDIO_OFFLOAD_ENABLED, enable) }
         _audioOffloadEnabled.value = enable
         updateDerivedSettings()
+    }
+
+    fun setSpeakerProtectionEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SPEAKER_PROTECTION_ENABLED, enabled) }
+        _speakerProtectionEnabled.value = enabled
     }
 
     // Battery Saver Methods
@@ -6132,8 +6151,13 @@ private val _autoCheckForUpdates = MutableStateFlow(prefs.getBoolean(KEY_AUTO_CH
         _replayGainPreamp.value = prefs.getFloat(KEY_REPLAY_GAIN_PREAMP, 0f)
         _replayGainPreampUntagged.value = prefs.getFloat(KEY_REPLAY_GAIN_PREAMP_UNTAGGED, 0f)
         _audioOffloadEnabled.value = prefs.getBoolean(KEY_AUDIO_OFFLOAD_ENABLED, false)
+        _speakerProtectionEnabled.value = prefs.getBoolean(KEY_SPEAKER_PROTECTION_ENABLED, true)
         _skipSilenceEnabled.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
-        _batterySaverEnabled.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, true)
+        _batterySaverEnabled.value = if (prefs.contains(KEY_BATTERY_SAVER_ENABLED)) {
+            prefs.getBoolean(KEY_BATTERY_SAVER_ENABLED, false)
+        } else {
+            chromahub.rhythm.app.util.DeviceCapabilityHelper.assess(context).defaultLiteModeEnabled
+        }
         _batterySaverMode.value = prefs.getString(KEY_BATTERY_SAVER_MODE, "auto") ?: "auto"
         _batterySaverDisableHaptics.value = prefs.getBoolean(KEY_BATTERY_SAVER_DISABLE_HAPTICS, true)
         _batterySaverEnableOffload.value = prefs.getBoolean(KEY_BATTERY_SAVER_ENABLE_OFFLOAD, true)
